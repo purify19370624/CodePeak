@@ -32,6 +32,8 @@ services:
     image: code-leap-server:local
     restart: unless-stopped
     environment:
+      # 不用 local profile，否则会跳过下面这些地址去连开发机的库
+      SPRING_PROFILES_ACTIVE: prod
       DB_HOST: mysql
       DB_PORT: "3306"
       DB_NAME: ${MYSQL_DATABASE:-code_leap}

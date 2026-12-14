@@ -6,16 +6,63 @@
         <el-menu-item index="/diagnosis">错因诊断</el-menu-item>
         <el-menu-item index="/analytics">学情分析</el-menu-item>
         <el-menu-item index="/recommendation">推荐</el-menu-item>
+        <el-menu-item v-if="store.isAdmin" index="/admin/problems">题目管理</el-menu-item>
+        <el-menu-item v-if="store.isAdmin" index="/admin/tags">知识点管理</el-menu-item>
+        <el-menu-item v-if="store.isAdmin" index="/admin/users">用户管理</el-menu-item>
       </el-menu>
     </el-aside>
-    <el-main>
-      <router-view />
-    </el-main>
+    <el-container>
+      <el-header class="header">
+        <span class="title">CodeLeap</span>
+        <el-dropdown @command="onCommand">
+          <span class="user">{{ store.user?.nickname || store.user?.username }}</span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </el-header>
+      <el-main>
+        <router-view />
+      </el-main>
+    </el-container>
   </el-container>
 </template>
+
+<script setup>
+import { useRouter } from 'vue-router'
+import { useUserStore } from '../stores/user'
+
+const store = useUserStore()
+const router = useRouter()
+
+function onCommand(command) {
+  if (command === 'profile') {
+    router.push('/profile')
+    return
+  }
+  store.logout()
+  router.push('/login')
+}
+</script>
 
 <style scoped>
 .layout {
   min-height: 100vh;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+.title {
+  font-weight: 600;
+}
+.user {
+  cursor: pointer;
+  color: var(--el-color-primary);
 }
 </style>

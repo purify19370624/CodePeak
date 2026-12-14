@@ -5,3 +5,17 @@ spring:
     url: jdbc:h2:mem:code_leap;MODE=MySQL;DB_CLOSE_DELAY=-1
     username: sa
     password:
+  data:
+    redis:
+      # 测试不连 Redis，这里只是让 application.yml 的占位符可绑定
+      host: localhost
+      port: 6379
+      password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+jwt:
+  secret: test-only-secret-0123456789abcdef0123456789
+  expire: 1h

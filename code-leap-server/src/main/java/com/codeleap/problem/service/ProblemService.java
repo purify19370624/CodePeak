@@ -1,0 +1,408 @@
+package com.codeleap.problem.service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.codeleap.common.BizException;
+import com.codeleap.problem.dto.ProblemDetailVO;
+import com.codeleap.problem.dto.ProblemListVO;
+import com.codeleap.problem.dto.ProblemSaveRequest;
+import com.codeleap.problem.dto.TagSaveRequest;
+import com.codeleap.problem.dto.TagVO;
+import com.codeleap.problem.dto.TemplateItem;
+import com.codeleap.problem.dto.TemplateVO;
+import com.codeleap.problem.dto.TestCaseRequest;
+import com.codeleap.problem.dto.TestCaseVO;
+import com.codeleap.problem.entity.KnowledgeTag;
+import com.codeleap.problem.entity.Problem;
+import com.codeleap.problem.entity.ProblemTag;
+import com.codeleap.problem.entity.ProblemTemplate;
+import com.codeleap.problem.entity.ProblemTestCase;
+import com.codeleap.problem.mapper.KnowledgeTagMapper;
+import com.codeleap.problem.mapper.ProblemMapper;
+import com.codeleap.problem.mapper.ProblemTagMapper;
+import com.codeleap.problem.mapper.ProblemTemplateMapper;
+import com.codeleap.problem.mapper.ProblemTestCaseMapper;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+@Service
+public class ProblemService {
+
+    /** 与前端 PROBLEM_TYPES 保持一致。 */
+    private static final List<String> TYPES = List.of("PROGRAMMING", "CHOICE", "FILL");
+    private static final int MAX_IMPORT_CASES = 200;
+
+    private final ProblemMapper problemMapper;
+    private final ProblemTestCaseMapper testCaseMapper;
+    private final ProblemTemplateMapper templateMapper;
+    private final KnowledgeTagMapper tagMapper;
+    private final ProblemTagMapper problemTagMapper;
+
+    public ProblemService(ProblemMapper problemMapper, ProblemTestCaseMapper testCaseMapper,
+                          ProblemTemplateMapper templateMapper, KnowledgeTagMapper tagMapper,
+                          ProblemTagMapper problemTagMapper) {
+        this.problemMapper = problemMapper;
+        this.testCaseMapper = testCaseMapper;
+        this.templateMapper = templateMapper;
+        this.tagMapper = tagMapper;
+        this.problemTagMapper = problemTagMapper;
+    }
+
+    public Page<ProblemListVO> page(int pageNum, int pageSize, Integer difficulty, Long tagId, String type,
+                                    String keyword) {
+        int size = Math.min(Math.max(pageSize, 1), 100);
+        int current = Math.max(pageNum, 1);
+        String requiredType = StringUtils.hasText(type) ? requireType(type) : null;
+        String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        LambdaQueryWrapper<Problem> query = Wrappers.<Problem>lambdaQuery()
+            .eq(difficulty != null, Problem::getDifficulty, difficulty)
+            .eq(requiredType != null, Problem::getProblemType, requiredType)
+            .like(kw != null, Problem::getTitle, kw)
+            .orderByDesc(Problem::getId);
+        if (tagId != null) {
+            List<Long> problemIds = problemTagMapper.selectList(
+                    Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getTagId, tagId))
+                .stream()
+                .map(ProblemTag::getProblemId)
+                .distinct()
+                .toList();
+            if (problemIds.isEmpty()) {
+                Page<ProblemListVO> empty = new Page<>(current, size, 0);
+                empty.setRecords(List.of());
+                return empty;
+            }
+            query.in(Problem::getId, problemIds);
+        }
+        Page<Problem> page = problemMapper.selectPage(new Page<>(current, size), query);
+        // shortcut: 每行查一次标签，pageSize<=100 时够用；标签规模大了改成一条 join
+        List<ProblemListVO> rows = page.getRecords().stream()
+            .map(p -> ProblemListVO.of(p, tagsOf(p.getId())))
+            .toList();
+        Page<ProblemListVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        result.setRecords(rows);
+        return result;
+    }
+
+    public ProblemDetailVO detail(Long id) {
+        Problem problem = requireProblem(id);
+        List<TemplateVO> templates = templateMapper.selectList(Wrappers.<ProblemTemplate>lambdaQuery()
+                .eq(ProblemTemplate::getProblemId, id)
+                .orderByAsc(ProblemTemplate::getId))
+            .stream()
+            .map(TemplateVO::of)
+            .toList();
+        return ProblemDetailVO.of(problem, tagsOf(id), templates);
+    }
+
+    @Transactional
+    public Long create(ProblemSaveRequest req) {
+        String type = requireType(req.type());
+        List<TemplateItem> templates = cleanTemplates(req.templates());
+        List<Long> tagIds = existingTagIds(req.tagIds());
+        Problem problem = new Problem();
+        fill(problem, req, type);
+        LocalDateTime now = LocalDateTime.now();
+        problem.setCreateTime(now);
+        problem.setUpdateTime(now);
+        problemMapper.insert(problem);
+        replaceTags(problem.getId(), tagIds);
+        replaceTemplates(problem.getId(), templates);
+        return problem.getId();
+    }
+
+    @Transactional
+    public void update(Long id, ProblemSaveRequest req) {
+        Problem problem = requireProblem(id);
+        String type = requireType(req.type());
+        List<TemplateItem> templates = cleanTemplates(req.templates());
+        List<Long> tagIds = existingTagIds(req.tagIds());
+        fill(problem, req, type);
+        problem.setUpdateTime(LocalDateTime.now());
+        problemMapper.updateById(problem);
+        replaceTags(id, tagIds);
+        replaceTemplates(id, templates);
+    }
+
+    /** 逻辑删除：题目从所有查询里消失，子表数据留着，后续提交记录还能引用。 */
+    public void delete(Long id) {
+        requireProblem(id);
+        problemMapper.deleteById(id);
+    }
+
+    public List<TestCaseVO> testCases(Long problemId) {
+        requireProblem(problemId);
+        return testCaseMapper.selectList(Wrappers.<ProblemTestCase>lambdaQuery()
+                .eq(ProblemTestCase::getProblemId, problemId)
+                .orderByAsc(ProblemTestCase::getId))
+            .stream()
+            .map(TestCaseVO::of)
+            .toList();
+    }
+
+    public void addTestCase(Long problemId, TestCaseRequest req) {
+        requireProblem(problemId);
+        insertCase(problemId, req);
+    }
+
+    public void updateTestCase(Long problemId, Long caseId, TestCaseRequest req) {
+        ProblemTestCase testCase = requireCase(problemId, caseId);
+        testCase.setInput(text(req.input()));
+        testCase.setOutput(text(req.output()));
+        testCaseMapper.updateById(testCase);
+    }
+
+    public void deleteTestCase(Long problemId, Long caseId) {
+        requireCase(problemId, caseId);
+        testCaseMapper.deleteById(caseId);
+    }
+
+    @Transactional
+    public int importTestCases(Long problemId, String text) {
+        requireProblem(problemId);
+        List<TestCaseRequest> cases = parseTestCases(text);
+        if (cases.size() > MAX_IMPORT_CASES) {
+            throw new BizException("一次最多导入 " + MAX_IMPORT_CASES + " 条用例");
+        }
+        for (TestCaseRequest testCase : cases) {
+            insertCase(problemId, testCase);
+        }
+        return cases.size();
+    }
+
+    public List<KnowledgeTag> tags() {
+        return tagMapper.selectList(Wrappers.<KnowledgeTag>lambdaQuery().orderByAsc(KnowledgeTag::getId));
+    }
+
+    public Long createTag(TagSaveRequest req) {
+        String name = req.name().trim();
+        checkTagName(name, null);
+        KnowledgeTag tag = new KnowledgeTag();
+        tag.setName(name);
+        tag.setDescription(blankToNull(req.description()));
+        LocalDateTime now = LocalDateTime.now();
+        tag.setCreateTime(now);
+        tag.setUpdateTime(now);
+        try {
+            tagMapper.insert(tag);
+        } catch (DuplicateKeyException e) {
+            throw new BizException("知识点已存在");
+        }
+        return tag.getId();
+    }
+
+    public void updateTag(Long id, TagSaveRequest req) {
+        requireTag(id);
+        String name = req.name().trim();
+        checkTagName(name, id);
+        try {
+            tagMapper.update(null, Wrappers.<KnowledgeTag>lambdaUpdate()
+                .eq(KnowledgeTag::getId, id)
+                .set(KnowledgeTag::getName, name)
+                .set(KnowledgeTag::getDescription, blankToNull(req.description()))
+                .set(KnowledgeTag::getUpdateTime, LocalDateTime.now()));
+        } catch (DuplicateKeyException e) {
+            throw new BizException("知识点已存在");
+        }
+    }
+
+    @Transactional
+    public void deleteTag(Long id) {
+        requireTag(id);
+        problemTagMapper.delete(Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getTagId, id));
+        tagMapper.deleteById(id);
+    }
+
+    /** 批量导入文本：用例之间用单独一行 === 分隔，用例内输入和输出之间用单独一行 --- 分隔。 */
+    private static List<TestCaseRequest> parseTestCases(String text) {
+        String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
+        List<TestCaseRequest> cases = new ArrayList<>();
+        for (String block : normalized.split("(?m)^===[ \t]*$")) {
+            if (!StringUtils.hasText(block)) {
+                continue;
+            }
+            String[] parts = block.split("(?m)^---[ \t]*$", 2);
+            if (parts.length < 2) {
+                throw new BizException("批量导入格式错误：用例之间用 === 分隔，输入和输出之间用 --- 分隔");
+            }
+            cases.add(new TestCaseRequest(trimNewlines(parts[0]), trimNewlines(parts[1])));
+        }
+        if (cases.isEmpty()) {
+            throw new BizException("没有可导入的用例");
+        }
+        return cases;
+    }
+
+    /** 只去掉分隔符两侧多出来的换行，保留输入输出里的空格。 */
+    private static String trimNewlines(String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && value.charAt(start) == '\n') {
+            start++;
+        }
+        while (end > start && value.charAt(end - 1) == '\n') {
+            end--;
+        }
+        return value.substring(start, end);
+    }
+
+    private void insertCase(Long problemId, TestCaseRequest req) {
+        ProblemTestCase testCase = new ProblemTestCase();
+        testCase.setProblemId(problemId);
+        testCase.setInput(text(req.input()));
+        testCase.setOutput(text(req.output()));
+        testCase.setCreateTime(LocalDateTime.now());
+        testCaseMapper.insert(testCase);
+    }
+
+    private List<TagVO> tagsOf(Long problemId) {
+        List<ProblemTag> links = problemTagMapper.selectList(Wrappers.<ProblemTag>lambdaQuery()
+            .eq(ProblemTag::getProblemId, problemId)
+            .orderByAsc(ProblemTag::getId));
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        List<Long> tagIds = links.stream().map(ProblemTag::getTagId).distinct().toList();
+        Map<Long, String> names = tagMapper
+            .selectList(Wrappers.<KnowledgeTag>lambdaQuery().in(KnowledgeTag::getId, tagIds))
+            .stream()
+            .collect(Collectors.toMap(KnowledgeTag::getId, KnowledgeTag::getName));
+        return links.stream()
+            .filter(link -> names.containsKey(link.getTagId()))
+            .map(link -> new TagVO(link.getTagId(), names.get(link.getTagId())))
+            .toList();
+    }
+
+    private List<Long> existingTagIds(List<Long> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = tagIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Long found = tagMapper.selectCount(Wrappers.<KnowledgeTag>lambdaQuery().in(KnowledgeTag::getId, ids));
+        if (found == null || found != ids.size()) {
+            throw new BizException("知识点标签不存在");
+        }
+        return ids;
+    }
+
+    private void replaceTags(Long problemId, List<Long> tagIds) {
+        problemTagMapper.delete(Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getProblemId, problemId));
+        for (Long tagId : tagIds) {
+            ProblemTag link = new ProblemTag();
+            link.setProblemId(problemId);
+            link.setTagId(tagId);
+            link.setCreateTime(LocalDateTime.now());
+            problemTagMapper.insert(link);
+        }
+    }
+
+    private void replaceTemplates(Long problemId, List<TemplateItem> templates) {
+        templateMapper.delete(Wrappers.<ProblemTemplate>lambdaQuery().eq(ProblemTemplate::getProblemId, problemId));
+        for (TemplateItem item : templates) {
+            ProblemTemplate template = new ProblemTemplate();
+            template.setProblemId(problemId);
+            template.setLanguage(item.language());
+            template.setCode(item.code() == null ? "" : item.code());
+            template.setUpdateTime(LocalDateTime.now());
+            templateMapper.insert(template);
+        }
+    }
+
+    private static List<TemplateItem> cleanTemplates(List<TemplateItem> templates) {
+        if (templates == null || templates.isEmpty()) {
+            return List.of();
+        }
+        List<TemplateItem> cleaned = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (TemplateItem item : templates) {
+            if (item == null || !StringUtils.hasText(item.language())) {
+                throw new BizException("代码模板语言不能为空");
+            }
+            String language = item.language().trim();
+            if (!seen.add(language.toLowerCase(Locale.ROOT))) {
+                throw new BizException("代码模板语言重复：" + language);
+            }
+            cleaned.add(new TemplateItem(language, item.code() == null ? "" : item.code()));
+        }
+        return cleaned;
+    }
+
+    private static void fill(Problem problem, ProblemSaveRequest req, String type) {
+        problem.setTitle(req.title().trim());
+        problem.setDifficulty(req.difficulty());
+        problem.setProblemType(type);
+        problem.setDescription(blankToNull(req.description()));
+        problem.setInputDesc(blankToNull(req.inputDesc()));
+        problem.setOutputDesc(blankToNull(req.outputDesc()));
+        problem.setSampleInput(blankToNull(req.sampleInput()));
+        problem.setSampleOutput(blankToNull(req.sampleOutput()));
+        problem.setTimeComplexity(blankToNull(req.timeComplexity()));
+        problem.setSpaceComplexity(blankToNull(req.spaceComplexity()));
+    }
+
+    private static String requireType(String type) {
+        if (!TYPES.contains(type)) {
+            throw new BizException("题型只能是 " + String.join("/", TYPES));
+        }
+        return type;
+    }
+
+    private Problem requireProblem(Long id) {
+        Problem problem = id == null ? null : problemMapper.selectById(id);
+        if (problem == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
+        }
+        return problem;
+    }
+
+    private ProblemTestCase requireCase(Long problemId, Long caseId) {
+        ProblemTestCase testCase = caseId == null ? null : testCaseMapper.selectById(caseId);
+        if (testCase == null || !testCase.getProblemId().equals(problemId)) {
+            throw new BizException(HttpStatus.NOT_FOUND, "测试用例不存在");
+        }
+        return testCase;
+    }
+
+    private KnowledgeTag requireTag(Long id) {
+        KnowledgeTag tag = id == null ? null : tagMapper.selectById(id);
+        if (tag == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "知识点不存在");
+        }
+        return tag;
+    }
+
+    private void checkTagName(String name, Long excludeId) {
+        Long count = tagMapper.selectCount(Wrappers.<KnowledgeTag>lambdaQuery()
+            .eq(KnowledgeTag::getName, name)
+            .ne(excludeId != null, KnowledgeTag::getId, excludeId));
+        if (count != null && count > 0) {
+            throw new BizException("知识点已存在");
+        }
+    }
+
+    /** 空格也算空；不做 trim，样例输入里的前导空格要保留。 */
+    private static String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value : null;
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value;
+    }
+}

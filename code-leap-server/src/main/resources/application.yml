@@ -8,19 +8,19 @@ spring:
   application:
     name: code-leap-server
   profiles:
-    # 默认激活 local，本地开发用；生产环境通过启动参数覆盖
-    active: local
+    # 默认激活 local，本地开发用；容器里用 SPRING_PROFILES_ACTIVE 覆盖，避免打包进 jar 的 local 配置生效
+    active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 用占位符引用隐私配置，实际值来自 application-local.yml
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    # 环境变量直接拼出 jdbc url，docker-compose 只传 HOST/PORT/NAME
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:code_leap}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
   data:
     redis:
-      host: ${REDIS_HOST}
-      port: ${REDIS_PORT}
-      password: ${REDIS_PASSWORD}
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:0}
       timeout: 3s
 
@@ -35,13 +35,7 @@ mybatis-plus:
     db-config:
       id-type: auto
 
-sa-token:
-  token-name: satoken
-  # 30 天
-  timeout: 2592000
-  # 不限制活动时间
-  active-timeout: -1
-  is-concurrent: true
-  is-share: false
-  token-style: uuid
-  is-log: false
+jwt:
+  # 生产必须用环境变量覆盖；HS256 要求至少 32 字节
+  secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+  expire: ${JWT_EXPIRE:7d}

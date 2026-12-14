@@ -1,8 +1,5 @@
 package com.codeleap.common;
 
-import cn.dev33.satoken.exception.NotLoginException;
-import cn.dev33.satoken.exception.NotPermissionException;
-import cn.dev33.satoken.exception.NotRoleException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,16 +38,6 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception e) {
         return fail(HttpStatus.BAD_REQUEST, validationMessage(e));
-    }
-
-    @ExceptionHandler(NotLoginException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNotLogin(NotLoginException e) {
-        return fail(HttpStatus.UNAUTHORIZED, "未登录或登录已过期");
-    }
-
-    @ExceptionHandler({NotPermissionException.class, NotRoleException.class})
-    public ResponseEntity<ApiResponse<Void>> handleForbidden(Exception e) {
-        return fail(HttpStatus.FORBIDDEN, "无访问权限");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

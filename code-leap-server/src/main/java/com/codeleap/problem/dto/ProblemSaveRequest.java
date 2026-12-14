@@ -1,0 +1,27 @@
+package com.codeleap.problem.dto;
+
+import java.util.List;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/** 新增/修改题目：标签和代码模板随题目整体提交，PUT 语义是整体替换。 */
+public record ProblemSaveRequest(
+    @NotBlank(message = "标题不能为空") @Size(max = 200, message = "标题最长 200") String title,
+    @NotNull(message = "难度不能为空") @Min(value = 1, message = "难度只能是 1/2/3") @Max(value = 3, message = "难度只能是 1/2/3") Integer difficulty,
+    @NotBlank(message = "题型不能为空") String type,
+    String description,
+    String inputDesc,
+    String outputDesc,
+    String sampleInput,
+    String sampleOutput,
+    @Size(max = 50, message = "时间复杂度最长 50") String timeComplexity,
+    @Size(max = 50, message = "空间复杂度最长 50") String spaceComplexity,
+    List<Long> tagIds,
+    List<@Valid TemplateItem> templates
+) {
+}
