@@ -1,0 +1,27 @@
+# ===== Spring Boot 隐私配置 =====
+# 本地/私密 profile 配置，绝不提交
+src/main/resources/application-local.yml
+src/main/resources/application-local.yaml
+src/main/resources/application-local.properties
+src/main/resources/application-*.local.yml
+src/main/resources/application-*.local.yaml
+
+# 通用：任何以 -local 结尾的 application 配置
+**/application-local.*
+**/application-*.local.*
+# ---- backend ----
+target/
+.idea/
+*.iws
+*.iml
+.mvn/wrapper/maven-wrapper.jar
+
+# ---- frontend ----
+node_modules/
+dist/
+*.local
+.vscode/*
+!.vscode/extensions.json
+
+# ---- misc ----
+.DS_Store

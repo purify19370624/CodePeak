@@ -1,0 +1,47 @@
+server:
+  port: 8080
+  servlet:
+    # 前端 / nginx 统一走 /api 前缀
+    context-path: /api
+
+spring:
+  application:
+    name: code-leap-server
+  profiles:
+    # 默认激活 local，本地开发用；生产环境通过启动参数覆盖
+    active: local
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 用占位符引用隐私配置，实际值来自 application-local.yml
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3s
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    # 开发期打印 SQL，上线前改成 NoLoggingImpl 或关闭
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+sa-token:
+  token-name: satoken
+  # 30 天
+  timeout: 2592000
+  # 不限制活动时间
+  active-timeout: -1
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+  is-log: false
