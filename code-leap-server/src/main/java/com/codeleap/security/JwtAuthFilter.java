@@ -78,12 +78,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     private AuthCacheService.AuthContext loadAndCache(Claims claims, String sessionId) {
-        UserSession session = sessionMapper.selectById(sessionId);
+        UserSession session = sessionMapper.selectOneById(sessionId);
         if (session == null || session.getRevokedAt() != null
             || !session.getExpiresAt().isAfter(java.time.LocalDateTime.now())) {
             return null;
         }
-        SysUser user = userMapper.selectById(Long.valueOf(claims.getSubject()));
+        SysUser user = userMapper.selectOneById(Long.valueOf(claims.getSubject()));
         if (user == null || !Objects.equals(session.getUserId(), user.getId())) {
             return null;
         }

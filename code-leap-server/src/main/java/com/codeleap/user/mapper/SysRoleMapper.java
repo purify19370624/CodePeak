@@ -1,6 +1,6 @@
 package com.codeleap.user.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.mybatisflex.core.BaseMapper;
 import com.codeleap.user.entity.SysRole;
 
 import org.apache.ibatis.annotations.Mapper;

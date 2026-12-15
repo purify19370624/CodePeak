@@ -1,6 +1,6 @@
 package com.codeleap.judge;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.mybatisflex.core.BaseMapper;
 
 import org.apache.ibatis.annotations.Mapper;
 

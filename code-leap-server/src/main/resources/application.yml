@@ -34,16 +34,14 @@ spring:
     baseline-version: 0
     validate-on-migrate: true
 
-mybatis-plus:
+mybatis-flex:
   mapper-locations: classpath*:/mapper/**/*.xml
+  global-config:
+    print-banner: false
   configuration:
     map-underscore-to-camel-case: true
     # 默认不打印 SQL 参数；需要排查本地查询时再在 application-local.yml 中显式开启。
     log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
-  global-config:
-    banner: false
-    db-config:
-      id-type: auto
 
 jwt:
   # 本地写 application-local.yml，容器用环境变量；HS256 要求至少 32 字节

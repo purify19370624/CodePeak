@@ -2,17 +2,18 @@ package com.codeleap.judge;
 
 import java.time.LocalDateTime;
 
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
 /** 单个测试点的结果；不保存隐藏输入和期望输出。 */
 @Data
-@TableName("judge_case_result")
+@Table("judge_case_result")
 public class JudgeCaseResult {
 
-    @TableId
+    @Id(keyType = KeyType.Auto)
     private Long id;
     private Long submissionId;
     private Integer caseNo;

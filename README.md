@@ -2,7 +2,7 @@
 
 在线判题与代码学习平台。
 
-- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Plus、MySQL、Redis、Spring Security（JWT）、Flyway、Actuator
+- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Flex、MySQL、Redis、Spring Security（JWT）、Flyway、Actuator
 - `code-leap-web`：Vue 3、Vite、Element Plus（按需加载）、Pinia
 - `deploy`：前后端多阶段镜像、Compose、Nginx、go-judge 镜像说明
 
@@ -90,6 +90,13 @@ Flyway 脚本位于 `code-leap-server/src/main/resources/db/migration`：
 已有数据库首次启动时，如果不存在 `flyway_schema_history`，会先建立版本 0 基线，再安全执行上述脚本。升级前仍建议备份数据库。
 
 后端测试使用 H2 和 `src/test/resources/schema.sql`，不依赖本机 MySQL、Redis 或真实判题机；前端提供 `npm test` 组件测试和 `npm run test:e2e` 浏览器测试。
+
+## 数据访问
+
+- 持久层统一使用 MyBatis-Flex 1.11.8，Mapper 继承 `com.mybatisflex.core.BaseMapper`。
+- 自增主键使用 `@Id(keyType = KeyType.Auto)`，手动 UUID 会话主键使用 `KeyType.None`；逻辑删除通过 `@Column(isLogicDelete = true)` 声明。
+- 新增记录统一使用 `insertSelective` 保留数据库默认值；需要写入 NULL 的更新使用 `UpdateWrapper` 构造显式更新字段。
+- 对外分页结构由 `PageResult` 保持 `records/total/size/current/pages` 不变，前端接口协议不受 ORM 更换影响。
 
 ## 接口约定
 

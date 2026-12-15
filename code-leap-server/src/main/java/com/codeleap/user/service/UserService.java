@@ -7,10 +7,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.BizException;
+import com.codeleap.common.FlexUpdates;
+import com.codeleap.common.PageResult;
 import com.codeleap.security.JwtService;
 import com.codeleap.security.AuthCacheService;
 import com.codeleap.user.dto.AssignRolesRequest;
@@ -27,6 +26,8 @@ import com.codeleap.user.mapper.SysRoleMapper;
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.mapper.SysUserRoleMapper;
 import com.codeleap.user.mapper.UserRoleCodeRow;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -72,7 +73,7 @@ public class UserService {
     @Transactional
     public UserVO register(RegisterRequest req) {
         String username = req.username().trim();
-        if (userMapper.selectCount(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username)) > 0) {
+        if (userMapper.selectCountByQuery(QueryWrapper.create().eq(SysUser::getUsername, username)) > 0) {
             throw new BizException("用户名已存在");
         }
         SysUser user = new SysUser();
@@ -83,23 +84,23 @@ public class UserService {
         user.setGender(0);
         user.setStatus(0);
         try {
-            userMapper.insert(user);
+            userMapper.insertSelective(user);
         } catch (DuplicateKeyException e) {
             // 并发注册同一用户名，或邮箱被占用
             throw new BizException("用户名或邮箱已被占用");
         }
-        SysRole role = roleMapper.selectOne(Wrappers.<SysRole>lambdaQuery().eq(SysRole::getRoleCode, ROLE_USER));
+        SysRole role = roleMapper.selectOneByQuery(QueryWrapper.create().eq(SysRole::getRoleCode, ROLE_USER));
         SysUserRole link = new SysUserRole();
         link.setUserId(user.getId());
         link.setRoleId(role.getId());
-        userRoleMapper.insert(link);
-        return UserVO.of(userMapper.selectById(user.getId()), List.of(ROLE_USER));
+        userRoleMapper.insertSelective(link);
+        return UserVO.of(userMapper.selectOneById(user.getId()), List.of(ROLE_USER));
     }
 
     public LoginSession login(LoginRequest req, String clientIp, String userAgent) {
         String username = req.username().trim();
         loginRateLimiter.assertAllowed(username, clientIp);
-        SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
+        SysUser user = userMapper.selectOneByQuery(QueryWrapper.create().eq(SysUser::getUsername, username));
         String storedHash = user == null ? dummyPasswordHash : user.getPassword();
         boolean passwordMatches = passwordEncoder.matches(req.password(), storedHash);
         // 用户不存在和密码错误给同一句，避免枚举账号
@@ -112,9 +113,9 @@ public class UserService {
         }
         loginRateLimiter.reset(username, clientIp);
         LocalDateTime now = LocalDateTime.now();
-        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
-            .eq(SysUser::getId, user.getId())
-            .set(SysUser::getLastLoginTime, now));
+        SysUser loginUpdate = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getLastLoginTime, now, true));
+        userMapper.updateByQuery(loginUpdate, true, QueryWrapper.create().eq(SysUser::getId, user.getId()));
         user.setLastLoginTime(now);
         UserSessionService.CreatedSession session = sessionService.create(user.getId(), clientIp, userAgent);
         List<String> roles = userRoleMapper.selectRoleCodes(user.getId());
@@ -155,12 +156,12 @@ public class UserService {
     public UserVO updateProfile(UpdateProfileRequest req) {
         Long id = currentId();
         try {
-            userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
-                .eq(SysUser::getId, id)
-                .set(SysUser::getNickname, blankToNull(req.nickname()))
-                .set(SysUser::getEmail, blankToNull(req.email()))
-                .set(SysUser::getAvatar, blankToNull(req.avatar()))
-                .set(SysUser::getGender, req.gender() == null ? 0 : req.gender()));
+            SysUser update = FlexUpdates.entity(SysUser.class, changes -> changes
+                .set(SysUser::getNickname, blankToNull(req.nickname()), true)
+                .set(SysUser::getEmail, blankToNull(req.email()), true)
+                .set(SysUser::getAvatar, blankToNull(req.avatar()), true)
+                .set(SysUser::getGender, req.gender() == null ? 0 : req.gender(), true));
+            userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
         } catch (DuplicateKeyException e) {
             throw new BizException("邮箱已被占用");
         }
@@ -178,20 +179,21 @@ public class UserService {
         if (passwordEncoder.matches(req.newPassword(), user.getPassword())) {
             throw new BizException("新密码不能与原密码相同");
         }
-        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
-            .eq(SysUser::getId, id)
-            .set(SysUser::getPassword, passwordEncoder.encode(req.newPassword())));
+        SysUser update = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getPassword, passwordEncoder.encode(req.newPassword()), true));
+        userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
         sessionService.revokeAllForUser(id);
     }
 
-    public Page<UserVO> pageUsers(int pageNum, int pageSize, String keyword) {
+    public PageResult<UserVO> pageUsers(int pageNum, int pageSize, String keyword) {
         int size = Math.min(Math.max(pageSize, 1), 100);
-        LambdaQueryWrapper<SysUser> query = Wrappers.<SysUser>lambdaQuery()
-            .and(StringUtils.hasText(keyword), q -> q.like(SysUser::getUsername, keyword)
-                .or()
-                .like(SysUser::getNickname, keyword))
-            .orderByDesc(SysUser::getId);
-        Page<SysUser> page = userMapper.selectPage(new Page<>(Math.max(pageNum, 1), size), query);
+        QueryWrapper query = QueryWrapper.create();
+        if (StringUtils.hasText(keyword)) {
+            String pattern = "%" + keyword.trim() + "%";
+            query.and("username LIKE ? OR nickname LIKE ?", pattern, pattern);
+        }
+        query.orderBy(SysUser::getId, false);
+        Page<SysUser> page = userMapper.paginate(Math.max(pageNum, 1), size, query);
         List<Long> ids = page.getRecords().stream().map(SysUser::getId).toList();
         Map<Long, List<String>> rolesByUser = new HashMap<>();
         if (!ids.isEmpty()) {
@@ -199,12 +201,7 @@ public class UserService {
                 rolesByUser.computeIfAbsent(row.getUserId(), ignored -> new ArrayList<>()).add(row.getRoleCode());
             }
         }
-        List<UserVO> rows = page.getRecords().stream()
-            .map(u -> UserVO.of(u, rolesByUser.getOrDefault(u.getId(), List.of())))
-            .toList();
-        Page<UserVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        result.setRecords(rows);
-        return result;
+        return PageResult.of(page, u -> UserVO.of(u, rolesByUser.getOrDefault(u.getId(), List.of())));
     }
 
     @Transactional
@@ -216,9 +213,9 @@ public class UserService {
         if (targetId.equals(currentId()) && status == 1) {
             throw new BizException("不能禁用自己");
         }
-        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
-            .eq(SysUser::getId, targetId)
-            .set(SysUser::getStatus, status));
+        SysUser update = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getStatus, status, true));
+        userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, targetId));
         if (status == 1) {
             sessionService.revokeAllForUser(targetId);
         }
@@ -228,29 +225,29 @@ public class UserService {
     public void assignRoles(Long targetId, AssignRolesRequest req) {
         require(targetId);
         List<String> codes = req.roleCodes().stream().distinct().toList();
-        List<SysRole> roles = roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().in(SysRole::getRoleCode, codes));
+        List<SysRole> roles = roleMapper.selectListByQuery(QueryWrapper.create().in(SysRole::getRoleCode, codes));
         if (roles.size() != new HashSet<>(codes).size()) {
             throw new BizException("角色不存在");
         }
         if (targetId.equals(currentId()) && roles.stream().noneMatch(r -> ROLE_ADMIN.equals(r.getRoleCode()))) {
             throw new BizException("不能取消自己的管理员角色");
         }
-        userRoleMapper.delete(Wrappers.<SysUserRole>lambdaQuery().eq(SysUserRole::getUserId, targetId));
+        userRoleMapper.deleteByQuery(QueryWrapper.create().eq(SysUserRole::getUserId, targetId));
         for (SysRole role : roles) {
             SysUserRole link = new SysUserRole();
             link.setUserId(targetId);
             link.setRoleId(role.getId());
-            userRoleMapper.insert(link);
+            userRoleMapper.insertSelective(link);
         }
         sessionService.invalidateUserCache(targetId);
     }
 
     public List<SysRole> roles() {
-        return roleMapper.selectList(Wrappers.<SysRole>lambdaQuery().orderByAsc(SysRole::getId));
+        return roleMapper.selectListByQuery(QueryWrapper.create().orderBy(SysRole::getId, true));
     }
 
     private SysUser require(Long id) {
-        SysUser user = userMapper.selectById(id);
+        SysUser user = userMapper.selectOneById(id);
         if (user == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "用户不存在");
         }

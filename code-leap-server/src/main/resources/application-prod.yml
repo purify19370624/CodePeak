@@ -1,4 +1,4 @@
-mybatis-plus:
+mybatis-flex:
   configuration:
     # 生产环境禁止把 SQL 参数写入标准输出，避免源码、测试用例和密码哈希进入日志。
     log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl

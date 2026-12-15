@@ -11,9 +11,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.BizException;
+import com.codeleap.common.FlexUpdates;
+import com.codeleap.common.PageResult;
 import com.codeleap.problem.dto.ProblemDetailVO;
 import com.codeleap.problem.dto.ProblemListVO;
 import com.codeleap.problem.dto.ProblemSaveRequest;
@@ -33,6 +33,8 @@ import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTagMapper;
 import com.codeleap.problem.mapper.ProblemTemplateMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.beans.factory.annotation.Value;
@@ -67,33 +69,39 @@ public class ProblemService {
         this.fullTextEnabled = fullTextEnabled;
     }
 
-    public Page<ProblemListVO> page(int pageNum, int pageSize, Integer difficulty, Long tagId, String type,
-                                    String keyword) {
+    public PageResult<ProblemListVO> page(int pageNum, int pageSize, Integer difficulty, Long tagId, String type,
+                                          String keyword) {
         int size = Math.min(Math.max(pageSize, 1), 100);
         int current = Math.max(pageNum, 1);
         String requiredType = StringUtils.hasText(type) ? requireType(type) : null;
         String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
         boolean useFullText = fullTextEnabled && kw != null && kw.codePointCount(0, kw.length()) >= 2;
-        String fullTextQuery = useFullText
-            ? "\"" + kw.replace("\\", " ").replace("\"", " ") + "\""
-            : null;
-        Page<Problem> page = problemMapper.selectFilteredPage(
-            new Page<>(current, size), difficulty, tagId, requiredType, kw, fullTextQuery, useFullText);
+        QueryWrapper query = QueryWrapper.create()
+            .eq(Problem::getDifficulty, difficulty, difficulty != null)
+            .eq(Problem::getProblemType, requiredType, requiredType != null);
+        if (tagId != null) {
+            query.and("EXISTS (SELECT 1 FROM problem_tag pt WHERE pt.problem_id = problem.id AND pt.tag_id = ?)", tagId);
+        }
+        if (kw != null) {
+            if (useFullText) {
+                String phrase = "\"" + kw.replace("\\", " ").replace("\"", " ") + "\"";
+                query.and("MATCH(title) AGAINST (? IN BOOLEAN MODE)", phrase);
+            } else {
+                query.like(Problem::getTitle, kw);
+            }
+        }
+        query.orderBy(Problem::getId, false);
+        Page<Problem> page = problemMapper.paginate(current, size, query);
         Map<Long, List<TagVO>> tags = tagsByProblemIds(
             page.getRecords().stream().map(Problem::getId).toList());
-        List<ProblemListVO> rows = page.getRecords().stream()
-            .map(p -> ProblemListVO.of(p, tags.getOrDefault(p.getId(), List.of())))
-            .toList();
-        Page<ProblemListVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        result.setRecords(rows);
-        return result;
+        return PageResult.of(page, p -> ProblemListVO.of(p, tags.getOrDefault(p.getId(), List.of())));
     }
 
     public ProblemDetailVO detail(Long id) {
         Problem problem = requireProblem(id);
-        List<TemplateVO> templates = templateMapper.selectList(Wrappers.<ProblemTemplate>lambdaQuery()
+        List<TemplateVO> templates = templateMapper.selectListByQuery(QueryWrapper.create()
                 .eq(ProblemTemplate::getProblemId, id)
-                .orderByAsc(ProblemTemplate::getId))
+                .orderBy(ProblemTemplate::getId, true))
             .stream()
             .map(TemplateVO::of)
             .toList();
@@ -111,7 +119,7 @@ public class ProblemService {
         LocalDateTime now = LocalDateTime.now();
         problem.setCreateTime(now);
         problem.setUpdateTime(now);
-        problemMapper.insert(problem);
+        problemMapper.insertSelective(problem);
         replaceTags(problem.getId(), tagIds);
         replaceTemplates(problem.getId(), templates);
         return problem.getId();
@@ -125,7 +133,7 @@ public class ProblemService {
         List<Long> tagIds = existingTagIds(req.tagIds());
         fill(problem, req, type);
         problem.setUpdateTime(LocalDateTime.now());
-        problemMapper.updateById(problem);
+        problemMapper.update(problem, false);
         replaceTags(id, tagIds);
         replaceTemplates(id, templates);
     }
@@ -138,9 +146,9 @@ public class ProblemService {
 
     public List<TestCaseVO> testCases(Long problemId) {
         requireProblem(problemId);
-        return testCaseMapper.selectList(Wrappers.<ProblemTestCase>lambdaQuery()
+        return testCaseMapper.selectListByQuery(QueryWrapper.create()
                 .eq(ProblemTestCase::getProblemId, problemId)
-                .orderByAsc(ProblemTestCase::getId))
+                .orderBy(ProblemTestCase::getId, true))
             .stream()
             .map(TestCaseVO::of)
             .toList();
@@ -155,7 +163,7 @@ public class ProblemService {
         ProblemTestCase testCase = requireCase(problemId, caseId);
         testCase.setInput(text(req.input()));
         testCase.setOutput(text(req.output()));
-        testCaseMapper.updateById(testCase);
+        testCaseMapper.update(testCase);
     }
 
     public void deleteTestCase(Long problemId, Long caseId) {
@@ -177,7 +185,7 @@ public class ProblemService {
     }
 
     public List<KnowledgeTag> tags() {
-        return tagMapper.selectList(Wrappers.<KnowledgeTag>lambdaQuery().orderByAsc(KnowledgeTag::getId));
+        return tagMapper.selectListByQuery(QueryWrapper.create().orderBy(KnowledgeTag::getId, true));
     }
 
     public Long createTag(TagSaveRequest req) {
@@ -190,7 +198,7 @@ public class ProblemService {
         tag.setCreateTime(now);
         tag.setUpdateTime(now);
         try {
-            tagMapper.insert(tag);
+            tagMapper.insertSelective(tag);
         } catch (DuplicateKeyException e) {
             throw new BizException("知识点已存在");
         }
@@ -202,11 +210,11 @@ public class ProblemService {
         String name = req.name().trim();
         checkTagName(name, id);
         try {
-            tagMapper.update(null, Wrappers.<KnowledgeTag>lambdaUpdate()
-                .eq(KnowledgeTag::getId, id)
-                .set(KnowledgeTag::getName, name)
-                .set(KnowledgeTag::getDescription, blankToNull(req.description()))
-                .set(KnowledgeTag::getUpdateTime, LocalDateTime.now()));
+            KnowledgeTag update = FlexUpdates.entity(KnowledgeTag.class, changes -> changes
+                .set(KnowledgeTag::getName, name, true)
+                .set(KnowledgeTag::getDescription, blankToNull(req.description()), true)
+                .set(KnowledgeTag::getUpdateTime, LocalDateTime.now(), true));
+            tagMapper.updateByQuery(update, true, QueryWrapper.create().eq(KnowledgeTag::getId, id));
         } catch (DuplicateKeyException e) {
             throw new BizException("知识点已存在");
         }
@@ -215,7 +223,7 @@ public class ProblemService {
     @Transactional
     public void deleteTag(Long id) {
         requireTag(id);
-        problemTagMapper.delete(Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getTagId, id));
+        problemTagMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTag::getTagId, id));
         tagMapper.deleteById(id);
     }
 
@@ -258,7 +266,7 @@ public class ProblemService {
         testCase.setInput(text(req.input()));
         testCase.setOutput(text(req.output()));
         testCase.setCreateTime(LocalDateTime.now());
-        testCaseMapper.insert(testCase);
+        testCaseMapper.insertSelective(testCase);
     }
 
     /** 一页题目只查询两次关联表，避免按题目逐条查询标签。 */
@@ -266,15 +274,15 @@ public class ProblemService {
         if (problemIds == null || problemIds.isEmpty()) {
             return Map.of();
         }
-        List<ProblemTag> links = problemTagMapper.selectList(Wrappers.<ProblemTag>lambdaQuery()
+        List<ProblemTag> links = problemTagMapper.selectListByQuery(QueryWrapper.create()
             .in(ProblemTag::getProblemId, problemIds)
-            .orderByAsc(ProblemTag::getId));
+            .orderBy(ProblemTag::getId, true));
         if (links.isEmpty()) {
             return Map.of();
         }
         List<Long> tagIds = links.stream().map(ProblemTag::getTagId).distinct().toList();
         Map<Long, String> names = tagMapper
-            .selectList(Wrappers.<KnowledgeTag>lambdaQuery().in(KnowledgeTag::getId, tagIds))
+            .selectListByQuery(QueryWrapper.create().in(KnowledgeTag::getId, tagIds))
             .stream()
             .collect(Collectors.toMap(KnowledgeTag::getId, KnowledgeTag::getName));
         Map<Long, List<TagVO>> result = new HashMap<>();
@@ -296,33 +304,33 @@ public class ProblemService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        Long found = tagMapper.selectCount(Wrappers.<KnowledgeTag>lambdaQuery().in(KnowledgeTag::getId, ids));
-        if (found == null || found != ids.size()) {
+        long found = tagMapper.selectCountByQuery(QueryWrapper.create().in(KnowledgeTag::getId, ids));
+        if (found != ids.size()) {
             throw new BizException("知识点标签不存在");
         }
         return ids;
     }
 
     private void replaceTags(Long problemId, List<Long> tagIds) {
-        problemTagMapper.delete(Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getProblemId, problemId));
+        problemTagMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTag::getProblemId, problemId));
         for (Long tagId : tagIds) {
             ProblemTag link = new ProblemTag();
             link.setProblemId(problemId);
             link.setTagId(tagId);
             link.setCreateTime(LocalDateTime.now());
-            problemTagMapper.insert(link);
+            problemTagMapper.insertSelective(link);
         }
     }
 
     private void replaceTemplates(Long problemId, List<TemplateItem> templates) {
-        templateMapper.delete(Wrappers.<ProblemTemplate>lambdaQuery().eq(ProblemTemplate::getProblemId, problemId));
+        templateMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTemplate::getProblemId, problemId));
         for (TemplateItem item : templates) {
             ProblemTemplate template = new ProblemTemplate();
             template.setProblemId(problemId);
             template.setLanguage(item.language());
             template.setCode(item.code() == null ? "" : item.code());
             template.setUpdateTime(LocalDateTime.now());
-            templateMapper.insert(template);
+            templateMapper.insertSelective(template);
         }
     }
 
@@ -368,7 +376,7 @@ public class ProblemService {
     }
 
     private Problem requireProblem(Long id) {
-        Problem problem = id == null ? null : problemMapper.selectById(id);
+        Problem problem = id == null ? null : problemMapper.selectOneById(id);
         if (problem == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
         }
@@ -376,7 +384,7 @@ public class ProblemService {
     }
 
     private ProblemTestCase requireCase(Long problemId, Long caseId) {
-        ProblemTestCase testCase = caseId == null ? null : testCaseMapper.selectById(caseId);
+        ProblemTestCase testCase = caseId == null ? null : testCaseMapper.selectOneById(caseId);
         if (testCase == null || !testCase.getProblemId().equals(problemId)) {
             throw new BizException(HttpStatus.NOT_FOUND, "测试用例不存在");
         }
@@ -384,7 +392,7 @@ public class ProblemService {
     }
 
     private KnowledgeTag requireTag(Long id) {
-        KnowledgeTag tag = id == null ? null : tagMapper.selectById(id);
+        KnowledgeTag tag = id == null ? null : tagMapper.selectOneById(id);
         if (tag == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "知识点不存在");
         }
@@ -392,10 +400,10 @@ public class ProblemService {
     }
 
     private void checkTagName(String name, Long excludeId) {
-        Long count = tagMapper.selectCount(Wrappers.<KnowledgeTag>lambdaQuery()
+        long count = tagMapper.selectCountByQuery(QueryWrapper.create()
             .eq(KnowledgeTag::getName, name)
-            .ne(excludeId != null, KnowledgeTag::getId, excludeId));
-        if (count != null && count > 0) {
+            .ne(KnowledgeTag::getId, excludeId, excludeId != null));
+        if (count > 0) {
             throw new BizException("知识点已存在");
         }
     }

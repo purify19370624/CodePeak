@@ -2,17 +2,17 @@ package com.codeleap.user.entity;
 
 import java.time.LocalDateTime;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
 @Data
-@TableName("user_session")
+@Table("user_session")
 public class UserSession {
 
-    @TableId(type = IdType.INPUT)
+    @Id(keyType = KeyType.None)
     private String id;
     private Long userId;
     private String tokenHash;

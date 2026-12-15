@@ -26,7 +26,7 @@ import com.codeleap.problem.entity.Problem;
 import com.codeleap.problem.entity.ProblemTestCase;
 import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.codeleap.common.PageResult;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,7 +111,7 @@ class JudgeFlowTests {
 
         JudgeVO vo = waitUntilFinished(7L, id);
         assertEquals("AC", vo.status());
-        assertEquals(2, submissionMapper.selectById(id).getAttemptCount());
+        assertEquals(2, submissionMapper.selectOneById(id).getAttemptCount());
     }
 
     @Test
@@ -124,7 +124,7 @@ class JudgeFlowTests {
 
         JudgeVO vo = waitUntilFinished(9L, id);
         assertEquals("SE", vo.status());
-        assertEquals(3, submissionMapper.selectById(id).getAttemptCount());
+        assertEquals(3, submissionMapper.selectOneById(id).getAttemptCount());
     }
 
     @Test
@@ -144,12 +144,12 @@ class JudgeFlowTests {
         task.setLeaseOwner("dead-worker");
         task.setLeaseUntil(LocalDateTime.now().minusSeconds(1));
         task.setAttemptCount(1);
-        submissionMapper.insert(task);
+        submissionMapper.insertSelective(task);
 
         JudgeVO vo = waitUntilFinished(8L, task.getId());
 
         assertEquals("AC", vo.status());
-        assertEquals(2, submissionMapper.selectById(task.getId()).getAttemptCount());
+        assertEquals(2, submissionMapper.selectOneById(task.getId()).getAttemptCount());
     }
 
     @Test
@@ -160,20 +160,20 @@ class JudgeFlowTests {
         Long ownSecond = insertSubmission(21L, second.getId(), "private-code-2", "WA", LocalDateTime.now().minusMinutes(1));
         Long anotherUser = insertSubmission(22L, first.getId(), "another-code", "TLE", LocalDateTime.now());
 
-        Page<JudgeSubmissionSummaryVO> all = judgeService.history(21L, 1, 20, null);
-        assertEquals(2, all.getTotal());
-        assertEquals(ownSecond, all.getRecords().get(0).id());
-        assertEquals("提交历史题目二", all.getRecords().get(0).problemTitle());
-        assertTrue(all.getRecords().stream().noneMatch(item -> item.id().equals(anotherUser)));
+        PageResult<JudgeSubmissionSummaryVO> all = judgeService.history(21L, 1, 20, null);
+        assertEquals(2, all.total());
+        assertEquals(ownSecond, all.records().get(0).id());
+        assertEquals("提交历史题目二", all.records().get(0).problemTitle());
+        assertTrue(all.records().stream().noneMatch(item -> item.id().equals(anotherUser)));
 
-        Page<JudgeSubmissionSummaryVO> filtered = judgeService.history(21L, 1, 20, first.getId());
-        assertEquals(1, filtered.getTotal());
-        assertEquals(ownFirst, filtered.getRecords().get(0).id());
+        PageResult<JudgeSubmissionSummaryVO> filtered = judgeService.history(21L, 1, 20, first.getId());
+        assertEquals(1, filtered.total());
+        assertEquals(ownFirst, filtered.records().get(0).id());
         assertEquals("private-code-1", judgeService.get(21L, ownFirst).code());
         assertThrows(BizException.class, () -> judgeService.get(21L, anotherUser));
 
         problemMapper.deleteById(first.getId());
-        assertNull(judgeService.history(21L, 1, 20, first.getId()).getRecords().get(0).problemTitle());
+        assertNull(judgeService.history(21L, 1, 20, first.getId()).records().get(0).problemTitle());
     }
 
     private Long insertSubmission(Long userId, Long problemId, String code, String status, LocalDateTime createTime) {
@@ -187,7 +187,7 @@ class JudgeFlowTests {
         submission.setMemoryUsedKb(128);
         submission.setCreateTime(createTime);
         submission.setAttemptCount(1);
-        submissionMapper.insert(submission);
+        submissionMapper.insertSelective(submission);
         return submission.getId();
     }
 
@@ -201,7 +201,7 @@ class JudgeFlowTests {
         problem.setCreateTime(LocalDateTime.now());
         problem.setUpdateTime(LocalDateTime.now());
         problem.setDeleted(0);
-        problemMapper.insert(problem);
+        problemMapper.insertSelective(problem);
         return problem;
     }
 
@@ -215,7 +215,7 @@ class JudgeFlowTests {
         testCase.setInput(input);
         testCase.setOutput(output);
         testCase.setCreateTime(LocalDateTime.now());
-        testCaseMapper.insert(testCase);
+        testCaseMapper.insertSelective(testCase);
     }
 
     private JudgeVO waitUntilFinished(Long userId, Long id) throws Exception {

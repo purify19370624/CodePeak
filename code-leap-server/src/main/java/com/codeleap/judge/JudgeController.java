@@ -1,9 +1,9 @@
 package com.codeleap.judge;
 
 import com.codeleap.common.ApiResponse;
+import com.codeleap.common.PageResult;
 
 import jakarta.validation.Valid;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +34,7 @@ public class JudgeController {
     }
 
     @GetMapping("/history")
-    public ApiResponse<Page<JudgeSubmissionSummaryVO>> history(
+    public ApiResponse<PageResult<JudgeSubmissionSummaryVO>> history(
             Authentication auth,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "20") int pageSize,

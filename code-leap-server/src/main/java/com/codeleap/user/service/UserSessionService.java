@@ -11,11 +11,12 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.codeleap.common.BizException;
+import com.codeleap.common.FlexUpdates;
 import com.codeleap.security.AuthCacheService;
 import com.codeleap.user.entity.UserSession;
 import com.codeleap.user.mapper.UserSessionMapper;
+import com.mybatisflex.core.query.QueryWrapper;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -55,30 +56,31 @@ public class UserSessionService {
         session.setCreateTime(now);
         session.setIpAddress(truncate(clientIp, 64));
         session.setUserAgent(truncate(userAgent, 255));
-        sessionMapper.insert(session);
+        sessionMapper.insertSelective(session);
         return new CreatedSession(sessionId, cookieValue(sessionId, secret), session.getExpiresAt());
     }
 
     public RotatedSession rotate(String cookieValue, String clientIp, String userAgent) {
         SessionToken token = parse(cookieValue);
         LocalDateTime now = LocalDateTime.now();
-        UserSession session = token == null ? null : sessionMapper.selectById(token.sessionId());
+        UserSession session = token == null ? null : sessionMapper.selectOneById(token.sessionId());
         if (session == null || session.getRevokedAt() != null
             || !session.getExpiresAt().isAfter(now) || !tokenMatches(token.secret(), session.getTokenHash())) {
             throw unauthorized();
         }
         String nextSecret = newSecret();
         LocalDateTime nextExpiresAt = now.plus(refreshExpire);
-        int updated = sessionMapper.update(null, Wrappers.<UserSession>lambdaUpdate()
+        UserSession update = FlexUpdates.entity(UserSession.class, changes -> changes
+            .set(UserSession::getTokenHash, hash(nextSecret), true)
+            .set(UserSession::getExpiresAt, nextExpiresAt, true)
+            .set(UserSession::getLastUsedAt, now, true)
+            .set(UserSession::getIpAddress, truncate(clientIp, 64), true)
+            .set(UserSession::getUserAgent, truncate(userAgent, 255), true));
+        int updated = sessionMapper.updateByQuery(update, true, QueryWrapper.create()
             .eq(UserSession::getId, token.sessionId())
             .eq(UserSession::getTokenHash, session.getTokenHash())
             .isNull(UserSession::getRevokedAt)
-            .gt(UserSession::getExpiresAt, now)
-            .set(UserSession::getTokenHash, hash(nextSecret))
-            .set(UserSession::getExpiresAt, nextExpiresAt)
-            .set(UserSession::getLastUsedAt, now)
-            .set(UserSession::getIpAddress, truncate(clientIp, 64))
-            .set(UserSession::getUserAgent, truncate(userAgent, 255)));
+            .gt(UserSession::getExpiresAt, now));
         if (updated != 1) {
             throw unauthorized();
         }
@@ -90,11 +92,11 @@ public class UserSessionService {
         if (sessionId == null || sessionId.isBlank()) {
             return false;
         }
-        Long count = sessionMapper.selectCount(Wrappers.<UserSession>lambdaQuery()
+        long count = sessionMapper.selectCountByQuery(QueryWrapper.create()
             .eq(UserSession::getId, sessionId)
             .isNull(UserSession::getRevokedAt)
             .gt(UserSession::getExpiresAt, LocalDateTime.now()));
-        return count != null && count > 0;
+        return count > 0;
     }
 
     public void revoke(String cookieValue) {
@@ -102,24 +104,26 @@ public class UserSessionService {
         if (token == null) {
             return;
         }
-        UserSession session = sessionMapper.selectById(token.sessionId());
+        UserSession session = sessionMapper.selectOneById(token.sessionId());
         if (session == null || !tokenMatches(token.secret(), session.getTokenHash())) {
             return;
         }
-        sessionMapper.update(null, Wrappers.<UserSession>lambdaUpdate()
+        UserSession update = FlexUpdates.entity(UserSession.class,
+            changes -> changes.set(UserSession::getRevokedAt, LocalDateTime.now(), true));
+        sessionMapper.updateByQuery(update, true, QueryWrapper.create()
             .eq(UserSession::getId, token.sessionId())
             .eq(UserSession::getTokenHash, session.getTokenHash())
-            .isNull(UserSession::getRevokedAt)
-            .set(UserSession::getRevokedAt, LocalDateTime.now()));
+            .isNull(UserSession::getRevokedAt));
         authCache.evict(token.sessionId());
     }
 
     public void revokeAllForUser(Long userId) {
         List<String> sessionIds = activeSessionIds(userId);
-        sessionMapper.update(null, Wrappers.<UserSession>lambdaUpdate()
+        UserSession update = FlexUpdates.entity(UserSession.class,
+            changes -> changes.set(UserSession::getRevokedAt, LocalDateTime.now(), true));
+        sessionMapper.updateByQuery(update, true, QueryWrapper.create()
             .eq(UserSession::getUserId, userId)
-            .isNull(UserSession::getRevokedAt)
-            .set(UserSession::getRevokedAt, LocalDateTime.now()));
+            .isNull(UserSession::getRevokedAt));
         afterCommit(() -> authCache.evictAll(sessionIds));
     }
 
@@ -129,7 +133,7 @@ public class UserSessionService {
     }
 
     private List<String> activeSessionIds(Long userId) {
-        return sessionMapper.selectList(Wrappers.<UserSession>lambdaQuery()
+        return sessionMapper.selectListByQuery(QueryWrapper.create()
                 .eq(UserSession::getUserId, userId)
                 .isNull(UserSession::getRevokedAt))
             .stream()
@@ -152,7 +156,7 @@ public class UserSessionService {
 
     @Scheduled(cron = "0 20 3 * * *")
     void removeExpiredSessions() {
-        sessionMapper.delete(Wrappers.<UserSession>lambdaQuery()
+        sessionMapper.deleteByQuery(QueryWrapper.create()
             .lt(UserSession::getExpiresAt, LocalDateTime.now().minusDays(7)));
     }
 

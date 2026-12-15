@@ -2,18 +2,19 @@ package com.codeleap.user.entity;
 
 import java.time.LocalDateTime;
 
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.mybatisflex.annotation.Column;
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
 /** 表 sys_user：password 存 BCrypt 哈希，status 0 正常 1 禁用。 */
 @Data
-@TableName("sys_user")
+@Table("sys_user")
 public class SysUser {
 
-    @TableId
+    @Id(keyType = KeyType.Auto)
     private Long id;
     private String username;
     private String password;
@@ -25,7 +26,7 @@ public class SysUser {
     private LocalDateTime lastLoginTime;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
-    @TableLogic
+    @Column(isLogicDelete = true)
     private Integer deleted;
 
     public boolean isEnabled() {

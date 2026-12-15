@@ -2,17 +2,18 @@ package com.codeleap.judge;
 
 import java.time.LocalDateTime;
 
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
 /** 表 judge_submission：一次提交的判题状态、资源和错误信息。 */
 @Data
-@TableName("judge_submission")
+@Table("judge_submission")
 public class JudgeSubmission {
 
-    @TableId
+    @Id(keyType = KeyType.Auto)
     private Long id;
     private Long userId;
     private Long problemId;

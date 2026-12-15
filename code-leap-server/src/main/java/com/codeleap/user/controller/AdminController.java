@@ -2,8 +2,8 @@ package com.codeleap.user.controller;
 
 import java.util.List;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.ApiResponse;
+import com.codeleap.common.PageResult;
 import com.codeleap.user.dto.AssignRolesRequest;
 import com.codeleap.user.dto.UserVO;
 import com.codeleap.user.entity.SysRole;
@@ -30,7 +30,7 @@ public class AdminController {
     }
 
     @GetMapping("/users")
-    public ApiResponse<Page<UserVO>> users(@RequestParam(defaultValue = "1") int pageNum,
+    public ApiResponse<PageResult<UserVO>> users(@RequestParam(defaultValue = "1") int pageNum,
                                            @RequestParam(defaultValue = "10") int pageSize,
                                            @RequestParam(required = false) String keyword) {
         return ApiResponse.ok(userService.pageUsers(pageNum, pageSize, keyword));

@@ -2,8 +2,8 @@ package com.codeleap.problem.controller;
 
 import java.util.List;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.ApiResponse;
+import com.codeleap.common.PageResult;
 import com.codeleap.problem.dto.ProblemDetailVO;
 import com.codeleap.problem.dto.ProblemListVO;
 import com.codeleap.problem.entity.KnowledgeTag;
@@ -27,7 +27,7 @@ public class ProblemController {
     }
 
     @GetMapping("/list")
-    public ApiResponse<Page<ProblemListVO>> list(@RequestParam(defaultValue = "1") int pageNum,
+    public ApiResponse<PageResult<ProblemListVO>> list(@RequestParam(defaultValue = "1") int pageNum,
                                                  @RequestParam(defaultValue = "10") int pageSize,
                                                  @RequestParam(required = false) Integer difficulty,
                                                  @RequestParam(required = false) Long tagId,

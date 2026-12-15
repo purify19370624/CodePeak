@@ -1,16 +1,17 @@
 package com.codeleap.user.entity;
 
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.mybatisflex.annotation.Id;
+import com.mybatisflex.annotation.KeyType;
+import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
 /** 表 sys_role：role_code 为 USER / ADMIN，即 Spring Security 的 ROLE_* 权限名。 */
 @Data
-@TableName("sys_role")
+@Table("sys_role")
 public class SysRole {
 
-    @TableId
+    @Id(keyType = KeyType.Auto)
     private Long id;
     private String roleCode;
     private String roleName;

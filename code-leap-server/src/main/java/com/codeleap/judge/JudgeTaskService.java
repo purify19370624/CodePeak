@@ -12,12 +12,12 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.codeleap.common.FlexUpdates;
 import com.codeleap.problem.entity.Problem;
 import com.codeleap.problem.entity.ProblemTestCase;
 import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
+import com.mybatisflex.core.query.QueryWrapper;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
@@ -145,41 +145,34 @@ public class JudgeTaskService {
     private JudgeSubmission claim() {
         LocalDateTime now = LocalDateTime.now();
         for (int attempt = 0; attempt < 3; attempt++) {
-            List<JudgeSubmission> candidates = submissionMapper.selectList(
-                Wrappers.<JudgeSubmission>lambdaQuery()
-                    .and(q -> q
-                        .nested(pending -> pending
-                            .eq(JudgeSubmission::getStatus, JudgeStatus.PENDING.name())
-                            .and(due -> due.isNull(JudgeSubmission::getNextAttemptAt)
-                                .or().le(JudgeSubmission::getNextAttemptAt, now)))
-                        .or()
-                        .nested(stale -> stale
-                            .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                            .lt(JudgeSubmission::getLeaseUntil, now)))
-                    .orderByAsc(JudgeSubmission::getId)
-                    .last("LIMIT 1"));
+            List<JudgeSubmission> candidates = submissionMapper.selectListByQuery(QueryWrapper.create()
+                .and("((status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)) "
+                        + "OR (status = ? AND lease_until < ?))",
+                    JudgeStatus.PENDING.name(), now, JudgeStatus.JUDGING.name(), now)
+                .orderBy(JudgeSubmission::getId, true)
+                .limit(1));
             if (candidates.isEmpty()) {
                 return null;
             }
             JudgeSubmission task = candidates.get(0);
             LocalDateTime leaseUntil = now.plus(leaseDuration);
-            LambdaUpdateWrapper<JudgeSubmission> update = Wrappers.<JudgeSubmission>lambdaUpdate()
+            QueryWrapper condition = QueryWrapper.create()
                 .eq(JudgeSubmission::getId, task.getId())
                 .eq(JudgeSubmission::getStatus, task.getStatus());
             if (JudgeStatus.JUDGING.name().equals(task.getStatus())) {
-                update.eq(JudgeSubmission::getLeaseOwner, task.getLeaseOwner())
+                condition.eq(JudgeSubmission::getLeaseOwner, task.getLeaseOwner())
                     .eq(JudgeSubmission::getLeaseUntil, task.getLeaseUntil());
             } else {
-                update.and(due -> due.isNull(JudgeSubmission::getNextAttemptAt)
-                    .or().le(JudgeSubmission::getNextAttemptAt, now));
+                condition.and("(next_attempt_at IS NULL OR next_attempt_at <= ?)", now);
             }
-            int updated = submissionMapper.update(null, update
-                .set(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                .set(JudgeSubmission::getStartedAt, now)
-                .set(JudgeSubmission::getLeaseOwner, instanceId)
-                .set(JudgeSubmission::getLeaseUntil, leaseUntil)
-                .set(JudgeSubmission::getNextAttemptAt, null)
-                .setSql("attempt_count = attempt_count + 1"));
+            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                .set(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name(), true)
+                .set(JudgeSubmission::getStartedAt, now, true)
+                .set(JudgeSubmission::getLeaseOwner, instanceId, true)
+                .set(JudgeSubmission::getLeaseUntil, leaseUntil, true)
+                .set(JudgeSubmission::getNextAttemptAt, null, true)
+                .setRaw(JudgeSubmission::getAttemptCount, "attempt_count + 1", true));
+            int updated = submissionMapper.updateByQuery(update, true, condition);
             if (updated == 1) {
                 task.setStatus(JudgeStatus.JUDGING.name());
                 task.setStartedAt(now);
@@ -200,11 +193,12 @@ public class JudgeTaskService {
             return;
         }
         try {
-            submissionMapper.update(null, Wrappers.<JudgeSubmission>lambdaUpdate()
+            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                .set(JudgeSubmission::getLeaseUntil, LocalDateTime.now().plus(leaseDuration), true));
+            submissionMapper.updateByQuery(update, true, QueryWrapper.create()
                 .in(JudgeSubmission::getId, activeTasks)
                 .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                .eq(JudgeSubmission::getLeaseOwner, instanceId)
-                .set(JudgeSubmission::getLeaseUntil, LocalDateTime.now().plus(leaseDuration)));
+                .eq(JudgeSubmission::getLeaseOwner, instanceId));
         } catch (Exception e) {
             log.warn("刷新判题租约失败", e);
         }
@@ -217,15 +211,16 @@ public class JudgeTaskService {
             return;
         }
         try {
-            int updated = submissionMapper.update(null, Wrappers.<JudgeSubmission>lambdaUpdate()
+            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                .set(JudgeSubmission::getStatus, JudgeStatus.SE.name(), true)
+                .set(JudgeSubmission::getErrorMessage, "判题服务异常，已达到最大重试次数", true)
+                .set(JudgeSubmission::getLeaseOwner, null, true)
+                .set(JudgeSubmission::getLeaseUntil, null, true)
+                .set(JudgeSubmission::getFinishedAt, LocalDateTime.now(), true));
+            int updated = submissionMapper.updateByQuery(update, true, QueryWrapper.create()
                 .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
                 .lt(JudgeSubmission::getLeaseUntil, LocalDateTime.now())
-                .ge(JudgeSubmission::getAttemptCount, maxAttempts)
-                .set(JudgeSubmission::getStatus, JudgeStatus.SE.name())
-                .set(JudgeSubmission::getErrorMessage, "判题服务异常，已达到最大重试次数")
-                .set(JudgeSubmission::getLeaseOwner, null)
-                .set(JudgeSubmission::getLeaseUntil, null)
-                .set(JudgeSubmission::getFinishedAt, LocalDateTime.now()));
+                .ge(JudgeSubmission::getAttemptCount, maxAttempts));
             if (updated > 0) {
                 resultCounter(JudgeStatus.SE).increment(updated);
             }
@@ -238,14 +233,14 @@ public class JudgeTaskService {
         try {
             clearCaseResults(task.getId());
             JudgeLanguage language = JudgeLanguage.fromKey(task.getLanguage());
-            Problem problem = problemMapper.selectById(task.getProblemId());
+            Problem problem = problemMapper.selectOneById(task.getProblemId());
             if (problem == null) {
                 finish(task, JudgeStatus.SE, 0, 0, "题目不存在或已删除");
                 return;
             }
-            List<ProblemTestCase> cases = testCaseMapper.selectList(Wrappers.<ProblemTestCase>lambdaQuery()
+            List<ProblemTestCase> cases = testCaseMapper.selectListByQuery(QueryWrapper.create()
                 .eq(ProblemTestCase::getProblemId, problem.getId())
-                .orderByAsc(ProblemTestCase::getId));
+                .orderBy(ProblemTestCase::getId, true));
             if (cases.isEmpty()) {
                 finish(task, JudgeStatus.SE, 0, 0, "题目没有测试用例");
                 return;
@@ -327,16 +322,17 @@ public class JudgeTaskService {
         }
         long delay = shuttingDown.get() ? 0 : retryBackoffSeconds * Math.max(1, task.getAttemptCount());
         try {
-            int updated = submissionMapper.update(null, Wrappers.<JudgeSubmission>lambdaUpdate()
+            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                .set(JudgeSubmission::getStatus, JudgeStatus.PENDING.name(), true)
+                .set(JudgeSubmission::getStartedAt, null, true)
+                .set(JudgeSubmission::getLeaseOwner, null, true)
+                .set(JudgeSubmission::getLeaseUntil, null, true)
+                .set(JudgeSubmission::getNextAttemptAt, LocalDateTime.now().plusSeconds(delay), true)
+                .set(JudgeSubmission::getErrorMessage, truncate(message), true));
+            int updated = submissionMapper.updateByQuery(update, true, QueryWrapper.create()
                 .eq(JudgeSubmission::getId, task.getId())
                 .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                .eq(JudgeSubmission::getLeaseOwner, instanceId)
-                .set(JudgeSubmission::getStatus, JudgeStatus.PENDING.name())
-                .set(JudgeSubmission::getStartedAt, null)
-                .set(JudgeSubmission::getLeaseOwner, null)
-                .set(JudgeSubmission::getLeaseUntil, null)
-                .set(JudgeSubmission::getNextAttemptAt, LocalDateTime.now().plusSeconds(delay))
-                .set(JudgeSubmission::getErrorMessage, truncate(message)));
+                .eq(JudgeSubmission::getLeaseOwner, instanceId));
             if (updated == 0) {
                 log.warn("判题任务重排时租约已失效：{}", task.getId());
             }
@@ -346,7 +342,7 @@ public class JudgeTaskService {
     }
 
     private void clearCaseResults(Long submissionId) {
-        caseResultMapper.delete(Wrappers.<JudgeCaseResult>lambdaQuery()
+        caseResultMapper.deleteByQuery(QueryWrapper.create()
             .eq(JudgeCaseResult::getSubmissionId, submissionId));
     }
 
@@ -363,24 +359,25 @@ public class JudgeTaskService {
             row.setMemoryUsedKb(result.memoryKb());
             row.setMessage(truncate(result.message()));
             row.setCreateTime(now);
-            caseResultMapper.insert(row);
+            caseResultMapper.insertSelective(row);
         }
     }
 
     private void finish(JudgeSubmission task, JudgeStatus status, int timeMs, int memoryKb, String message) {
         try {
-            int updated = submissionMapper.update(null, Wrappers.<JudgeSubmission>lambdaUpdate()
+            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                .set(JudgeSubmission::getStatus, status.name(), true)
+                .set(JudgeSubmission::getTimeUsedMs, timeMs, true)
+                .set(JudgeSubmission::getMemoryUsedKb, memoryKb, true)
+                .set(JudgeSubmission::getErrorMessage, truncate(message), true)
+                .set(JudgeSubmission::getLeaseOwner, null, true)
+                .set(JudgeSubmission::getLeaseUntil, null, true)
+                .set(JudgeSubmission::getNextAttemptAt, null, true)
+                .set(JudgeSubmission::getFinishedAt, LocalDateTime.now(), true));
+            int updated = submissionMapper.updateByQuery(update, true, QueryWrapper.create()
                 .eq(JudgeSubmission::getId, task.getId())
                 .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                .eq(JudgeSubmission::getLeaseOwner, instanceId)
-                .set(JudgeSubmission::getStatus, status.name())
-                .set(JudgeSubmission::getTimeUsedMs, timeMs)
-                .set(JudgeSubmission::getMemoryUsedKb, memoryKb)
-                .set(JudgeSubmission::getErrorMessage, truncate(message))
-                .set(JudgeSubmission::getLeaseOwner, null)
-                .set(JudgeSubmission::getLeaseUntil, null)
-                .set(JudgeSubmission::getNextAttemptAt, null)
-                .set(JudgeSubmission::getFinishedAt, LocalDateTime.now()));
+                .eq(JudgeSubmission::getLeaseOwner, instanceId));
             if (updated == 0) {
                 log.warn("判题结果写入时任务已不属于本实例：{}", task.getId());
             } else {
@@ -398,9 +395,8 @@ public class JudgeTaskService {
 
     private double pendingCount() {
         try {
-            Long count = submissionMapper.selectCount(Wrappers.<JudgeSubmission>lambdaQuery()
+            return submissionMapper.selectCountByQuery(QueryWrapper.create()
                 .eq(JudgeSubmission::getStatus, JudgeStatus.PENDING.name()));
-            return count == null ? 0 : count;
         } catch (Exception e) {
             return Double.NaN;
         }
@@ -408,10 +404,10 @@ public class JudgeTaskService {
 
     private double oldestPendingSeconds() {
         try {
-            JudgeSubmission oldest = submissionMapper.selectList(Wrappers.<JudgeSubmission>lambdaQuery()
+            JudgeSubmission oldest = submissionMapper.selectListByQuery(QueryWrapper.create()
                 .eq(JudgeSubmission::getStatus, JudgeStatus.PENDING.name())
-                .orderByAsc(JudgeSubmission::getCreateTime)
-                .last("LIMIT 1"))
+                .orderBy(JudgeSubmission::getCreateTime, true)
+                .limit(1))
                 .stream().findFirst().orElse(null);
             if (oldest == null || oldest.getCreateTime() == null) {
                 return 0;

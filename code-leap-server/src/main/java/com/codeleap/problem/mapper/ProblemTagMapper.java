@@ -1,6 +1,6 @@
 package com.codeleap.problem.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.mybatisflex.core.BaseMapper;
 import com.codeleap.problem.entity.ProblemTag;
 
 import org.apache.ibatis.annotations.Mapper;

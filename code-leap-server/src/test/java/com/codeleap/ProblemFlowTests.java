@@ -278,7 +278,7 @@ class ProblemFlowTests {
         admin.setStatus(0);
         admin.setGender(0);
         admin.setDeleted(0);
-        userMapper.insert(admin);
+        userMapper.insertSelective(admin);
         jdbc.update("INSERT INTO sys_user_role (user_id, role_id) "
             + "SELECT ?, id FROM sys_role WHERE role_code = 'ADMIN'", admin.getId());
         return login(username, "admin123");
