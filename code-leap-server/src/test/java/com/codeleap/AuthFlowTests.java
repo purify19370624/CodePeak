@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.entity.SysUser;
@@ -98,6 +99,64 @@ class AuthFlowTests {
     }
 
     @Test
+    void repeatedBadLoginsAreThrottled() throws Exception {
+        register("ratelimit", "correct123");
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
+                    .content("{\"username\":\"ratelimit\",\"password\":\"wrong\"}"))
+               .andExpect(status().isUnauthorized());
+        }
+
+        mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
+                .content("{\"username\":\"ratelimit\",\"password\":\"correct123\"}"))
+           .andExpect(status().isTooManyRequests())
+           .andExpect(jsonPath("$.code").value(429));
+    }
+
+    @Test
+    void submissionHistoryEndpointReturnsOnlyCurrentUsersRecordsWithoutSource() throws Exception {
+        long userId = register("historyuser", "history123");
+        String token = login("historyuser", "history123");
+        jdbc.update("INSERT INTO judge_submission "
+                + "(user_id, problem_id, language, code, status, time_used_ms, memory_used_kb) "
+                + "VALUES (?, 789, 'cpp', 'private-source', 'AC', 12, 256)", userId);
+
+        mvc.perform(get("/judge/history").header("Authorization", "Bearer " + token))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.total").value(1))
+           .andExpect(jsonPath("$.data.records[0].problemId").value(789))
+           .andExpect(jsonPath("$.data.records[0].code").doesNotExist());
+    }
+
+    @Test
+    void refreshCookieRotatesAndLogoutRevokesSession() throws Exception {
+        register("sessionuser", "session123");
+        var loginResult = mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
+                .content("{\"username\":\"sessionuser\",\"password\":\"session123\"}"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("HttpOnly")))
+            .andReturn();
+        String firstCookie = cookieFrom(loginResult.getResponse().getHeader("Set-Cookie"));
+
+        var refreshResult = mvc.perform(post("/user/refresh")
+                .cookie(new jakarta.servlet.http.Cookie("codeleap_refresh", firstCookie)))
+            .andExpect(status().isOk())
+            .andReturn();
+        String rotatedCookie = cookieFrom(refreshResult.getResponse().getHeader("Set-Cookie"));
+        String token = om.readTree(refreshResult.getResponse().getContentAsString())
+            .path("data").path("token").asText();
+
+        mvc.perform(post("/user/refresh")
+                .cookie(new jakarta.servlet.http.Cookie("codeleap_refresh", firstCookie)))
+           .andExpect(status().isUnauthorized());
+        mvc.perform(post("/user/logout")
+                .cookie(new jakarta.servlet.http.Cookie("codeleap_refresh", rotatedCookie)))
+           .andExpect(status().isOk());
+        mvc.perform(get("/user/me").header("Authorization", "Bearer " + token))
+           .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void adminDisablesUserAndGrantsRoleImmediately() throws Exception {
         long userId = register("dave", "dave1234");
         String userToken = login("dave", "dave1234");
@@ -118,7 +177,7 @@ class AuthFlowTests {
                 .content("{\"username\":\"dave\",\"password\":\"dave1234\"}"))
            .andExpect(status().isForbidden());
 
-        // 启用并授予 ADMIN：角色每请求读库，旧 token 立刻能进后台
+        // 启用并授予 ADMIN 后，禁用时撤销的旧会话仍不能恢复
         mvc.perform(put("/admin/users/" + userId + "/status").param("status", "0")
                 .header("Authorization", "Bearer " + adminToken))
            .andExpect(status().isOk());
@@ -127,6 +186,9 @@ class AuthFlowTests {
                 .content("{\"roleCodes\":[\"USER\",\"ADMIN\"]}"))
            .andExpect(status().isOk());
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + userToken))
+           .andExpect(status().isUnauthorized());
+        String freshToken = login("dave", "dave1234");
+        mvc.perform(get("/admin/users").header("Authorization", "Bearer " + freshToken))
            .andExpect(status().isOk());
 
         // 管理员不能禁用自己
@@ -151,6 +213,12 @@ class AuthFlowTests {
            .andExpect(status().isOk())
            .andReturn().getResponse().getContentAsString();
         return om.readTree(body).path("data").path("token").asText();
+    }
+
+    private static String cookieFrom(String setCookie) {
+        int semicolon = setCookie.indexOf(';');
+        String pair = semicolon < 0 ? setCookie : setCookie.substring(0, semicolon);
+        return pair.substring(pair.indexOf('=') + 1);
     }
 
     private long insertAdmin(String username, String password) {

@@ -15,7 +15,33 @@ spring:
     init:
       mode: always
       schema-locations: classpath:schema.sql
+  flyway:
+    enabled: false
 
 jwt:
   secret: test-only-secret-0123456789abcdef0123456789
   expire: 1h
+
+judge:
+  max-submissions-per-minute: 1000
+  rate-limit-redis-enabled: false
+  max-active-per-user: 100
+  max-queue-size: 1000
+  dispatch-interval-ms: 100
+  heartbeat-interval-ms: 1000
+  retry-backoff-seconds: 1
+
+auth:
+  login:
+    rate-limit-redis-enabled: false
+  cache:
+    redis-enabled: false
+
+problem:
+  search:
+    fulltext-enabled: false
+
+management:
+  metrics:
+    enable:
+      all: false

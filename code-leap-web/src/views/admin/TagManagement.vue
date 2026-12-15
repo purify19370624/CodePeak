@@ -40,7 +40,6 @@
 
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTag, deleteTag, listTags, updateTag } from '../../api/problem'
 
 const rows = ref([])

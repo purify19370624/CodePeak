@@ -1,8 +1,40 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
 
 // 空 baseURL：开发走 vite 代理，生产走 nginx 同源转发 /api
 const http = axios.create({ baseURL: '', timeout: 15000 })
+let refreshRequest = null
+
+function clearSessionAndRedirect() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('codeleap_user')
+  if (window.location.pathname !== '/login') window.location.href = '/login'
+}
+
+async function requestSessionRefresh() {
+  if (!refreshRequest) {
+    refreshRequest = axios.post('/api/user/refresh', null, { timeout: 15000 })
+      .then((response) => {
+        if (response.data?.code !== 0 || !response.data?.data?.token) {
+          throw new Error(response.data?.message || '登录已过期')
+        }
+        const session = response.data.data
+        localStorage.setItem('token', session.token)
+        window.dispatchEvent(new CustomEvent('codeleap:session-refreshed', { detail: session }))
+        return session
+      })
+      .finally(() => {
+        refreshRequest = null
+      })
+  }
+  return refreshRequest
+}
+
+export const refreshSession = () => requestSessionRefresh()
+
+async function refreshAccessToken() {
+  const session = await requestSessionRefresh()
+  return session.token
+}
 
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
@@ -15,17 +47,28 @@ http.interceptors.response.use(
   (res) => {
     const { code, message, data } = res.data
     if (code === 0) return data
-    ElMessage.error(message)
+    if (!res.config?.silent) ElMessage.error(message)
     return Promise.reject(new Error(message))
   },
-  (err) => {
+  async (err) => {
     const status = err.response?.status
-    // token 过期或已失效：清掉本地态回登录页，免得页面一直 401
-    if (status === 401) {
-      localStorage.removeItem('token')
-      if (window.location.pathname !== '/login') window.location.href = '/login'
+    const config = err.config || {}
+    if (status === 401 && !config._retry && !config.skipAuthRefresh) {
+      config._retry = true
+      try {
+        const token = await refreshAccessToken()
+        config.headers = config.headers || {}
+        config.headers.Authorization = `Bearer ${token}`
+        return await http.request(config)
+      } catch {
+        clearSessionAndRedirect()
+        return Promise.reject(err)
+      }
     }
-    ElMessage.error(err.response?.data?.message ?? '网络错误')
+    if (status === 401 && !config.skipAuthRefresh) {
+      clearSessionAndRedirect()
+    }
+    if (!err.config?.silent) ElMessage.error(err.response?.data?.message ?? '网络错误')
     return Promise.reject(err)
   },
 )

@@ -35,6 +35,8 @@ public class Problem {
     private String timeComplexity;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String spaceComplexity;
+    private Integer timeLimitMs;
+    private Integer memoryLimitMb;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     @TableLogic

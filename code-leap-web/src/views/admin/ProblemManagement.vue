@@ -101,6 +101,20 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="时间限制">
+              <el-input-number v-model="form.timeLimitMs" :min="100" :max="10000" :step="100" class="full" />
+              <span class="unit">ms</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="内存限制">
+              <el-input-number v-model="form.memoryLimitMb" :min="16" :max="1024" :step="16" class="full" />
+              <span class="unit">MB</span>
+            </el-form-item>
+          </el-col>
+        </el-row>
         <el-form-item label="题目描述">
           <el-input v-model="form.description" type="textarea" :rows="5" />
         </el-form-item>
@@ -134,7 +148,7 @@
                   default-first-option
                   placeholder="语言，如 cpp"
                 >
-                  <el-option v-for="lang in LANGUAGES" :key="lang" :label="lang" :value="lang" />
+                  <el-option v-for="lang in LANGUAGES" :key="lang" :label="languageLabel(lang)" :value="lang" />
                 </el-select>
                 <el-button link type="danger" @click="form.templates.splice(index, 1)">删除</el-button>
               </div>
@@ -205,7 +219,6 @@
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   addTestCase,
   createProblem,
@@ -219,10 +232,18 @@ import {
   updateProblem,
   updateTestCase,
 } from '../../api/problem'
-import { DIFFICULTIES, PROBLEM_TYPES, COMPLEXITIES, difficultyOf, typeLabel } from '../../utils/problem'
+import {
+  DIFFICULTIES,
+  PROBLEM_TYPES,
+  COMPLEXITIES,
+  JUDGE_LANGUAGES,
+  difficultyOf,
+  typeLabel,
+  languageLabel,
+} from '../../utils/problem'
 
 const router = useRouter()
-const LANGUAGES = ['cpp', 'java', 'python', 'c', 'javascript']
+const LANGUAGES = JUDGE_LANGUAGES.map((item) => item.value)
 
 const rows = ref([])
 const tags = ref([])
@@ -266,6 +287,8 @@ function blankForm() {
     sampleOutput: '',
     timeComplexity: '',
     spaceComplexity: '',
+    timeLimitMs: 1000,
+    memoryLimitMb: 256,
     tagIds: [],
     templates: [],
   }
@@ -317,6 +340,8 @@ async function openEdit(row) {
     sampleOutput: detail.sampleOutput ?? '',
     timeComplexity: detail.timeComplexity ?? '',
     spaceComplexity: detail.spaceComplexity ?? '',
+    timeLimitMs: detail.timeLimitMs ?? 1000,
+    memoryLimitMb: detail.memoryLimitMb ?? 256,
     tagIds: detail.tags.map((tag) => tag.id),
     templates: detail.templates.map((item) => ({ language: item.language, code: item.code ?? '' })),
   })
@@ -449,6 +474,11 @@ onMounted(async () => {
 }
 .muted {
   color: var(--el-text-color-secondary);
+}
+.unit {
+  margin-left: 6px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 .pager {
   margin-top: 12px;

@@ -1,0 +1,14 @@
+# 仅供本机调试使用，配合 docker-compose.yml 启用：
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3306:3306"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  server:
+    ports:
+      - "127.0.0.1:8080:8080"

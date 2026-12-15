@@ -56,7 +56,6 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { assignRoles, listRoles, listUsers, setUserStatus } from '../../api/user'
 
 const rows = ref([])

@@ -18,6 +18,8 @@ public record ProblemDetailVO(
     String sampleOutput,
     String timeComplexity,
     String spaceComplexity,
+    Integer timeLimitMs,
+    Integer memoryLimitMb,
     LocalDateTime createTime,
     LocalDateTime updateTime,
     List<TagVO> tags,
@@ -27,6 +29,7 @@ public record ProblemDetailVO(
     public static ProblemDetailVO of(Problem p, List<TagVO> tags, List<TemplateVO> templates) {
         return new ProblemDetailVO(p.getId(), p.getTitle(), p.getDifficulty(), p.getProblemType(),
             p.getDescription(), p.getInputDesc(), p.getOutputDesc(), p.getSampleInput(), p.getSampleOutput(),
-            p.getTimeComplexity(), p.getSpaceComplexity(), p.getCreateTime(), p.getUpdateTime(), tags, templates);
+            p.getTimeComplexity(), p.getSpaceComplexity(), p.getTimeLimitMs(), p.getMemoryLimitMb(),
+            p.getCreateTime(), p.getUpdateTime(), tags, templates);
     }
 }

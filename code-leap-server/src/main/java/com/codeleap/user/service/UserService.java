@@ -1,14 +1,18 @@
 package com.codeleap.user.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.BizException;
 import com.codeleap.security.JwtService;
+import com.codeleap.security.AuthCacheService;
 import com.codeleap.user.dto.AssignRolesRequest;
 import com.codeleap.user.dto.ChangePasswordRequest;
 import com.codeleap.user.dto.LoginRequest;
@@ -22,6 +26,7 @@ import com.codeleap.user.entity.SysUserRole;
 import com.codeleap.user.mapper.SysRoleMapper;
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.mapper.SysUserRoleMapper;
+import com.codeleap.user.mapper.UserRoleCodeRow;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -43,14 +48,25 @@ public class UserService {
     private final SysUserRoleMapper userRoleMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginRateLimiter loginRateLimiter;
+    private final UserSessionService sessionService;
+    private final AuthCacheService authCache;
+    private final String dummyPasswordHash;
 
     public UserService(SysUserMapper userMapper, SysRoleMapper roleMapper, SysUserRoleMapper userRoleMapper,
-                       PasswordEncoder passwordEncoder, JwtService jwtService) {
+                       PasswordEncoder passwordEncoder, JwtService jwtService,
+                       LoginRateLimiter loginRateLimiter, UserSessionService sessionService,
+                       AuthCacheService authCache) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginRateLimiter = loginRateLimiter;
+        this.sessionService = sessionService;
+        this.authCache = authCache;
+        // 用户不存在时也执行一次 BCrypt，避免通过响应耗时判断账号是否存在。
+        this.dummyPasswordHash = passwordEncoder.encode("codeleap-login-timing-placeholder");
     }
 
     @Transactional
@@ -80,22 +96,54 @@ public class UserService {
         return UserVO.of(userMapper.selectById(user.getId()), List.of(ROLE_USER));
     }
 
-    public LoginResponse login(LoginRequest req) {
-        SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, req.username().trim()));
+    public LoginSession login(LoginRequest req, String clientIp, String userAgent) {
+        String username = req.username().trim();
+        loginRateLimiter.assertAllowed(username, clientIp);
+        SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
+        String storedHash = user == null ? dummyPasswordHash : user.getPassword();
+        boolean passwordMatches = passwordEncoder.matches(req.password(), storedHash);
         // 用户不存在和密码错误给同一句，避免枚举账号
-        if (user == null || !passwordEncoder.matches(req.password(), user.getPassword())) {
+        if (user == null || !passwordMatches) {
+            loginRateLimiter.recordFailure(username, clientIp);
             throw new BizException(HttpStatus.UNAUTHORIZED, "用户名或密码错误");
         }
         if (!user.isEnabled()) {
             throw new BizException(HttpStatus.FORBIDDEN, "账号已被禁用");
         }
+        loginRateLimiter.reset(username, clientIp);
         LocalDateTime now = LocalDateTime.now();
         userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
             .eq(SysUser::getId, user.getId())
             .set(SysUser::getLastLoginTime, now));
         user.setLastLoginTime(now);
-        return new LoginResponse(jwtService.issue(user.getId(), user.getPassword()),
-            UserVO.of(user, userRoleMapper.selectRoleCodes(user.getId())));
+        UserSessionService.CreatedSession session = sessionService.create(user.getId(), clientIp, userAgent);
+        List<String> roles = userRoleMapper.selectRoleCodes(user.getId());
+        authCache.put(session.sessionId(), AuthCacheService.context(
+            user.getId(), user.getPassword(), user.isEnabled(), roles, session.expiresAt()), session.expiresAt());
+        LoginResponse response = new LoginResponse(
+            jwtService.issue(user.getId(), user.getPassword(), session.sessionId()),
+            UserVO.of(user, roles));
+        return new LoginSession(response, session.refreshCookieValue());
+    }
+
+    public LoginSession refresh(String refreshCookie, String clientIp, String userAgent) {
+        UserSessionService.RotatedSession session = sessionService.rotate(refreshCookie, clientIp, userAgent);
+        SysUser user = require(session.userId());
+        if (!user.isEnabled()) {
+            sessionService.revokeAllForUser(user.getId());
+            throw new BizException(HttpStatus.FORBIDDEN, "账号已被禁用");
+        }
+        List<String> roles = userRoleMapper.selectRoleCodes(user.getId());
+        authCache.put(session.sessionId(), AuthCacheService.context(
+            user.getId(), user.getPassword(), user.isEnabled(), roles, session.expiresAt()), session.expiresAt());
+        LoginResponse response = new LoginResponse(
+            jwtService.issue(user.getId(), user.getPassword(), session.sessionId()),
+            UserVO.of(user, roles));
+        return new LoginSession(response, session.refreshCookieValue());
+    }
+
+    public void logout(String refreshCookie) {
+        sessionService.revoke(refreshCookie);
     }
 
     public UserVO current() {
@@ -120,6 +168,7 @@ public class UserService {
     }
 
     /** 改完密码旧 token 全部失效（指纹变了），前端需要重新登录。 */
+    @Transactional
     public void changePassword(ChangePasswordRequest req) {
         Long id = currentId();
         SysUser user = require(id);
@@ -132,6 +181,7 @@ public class UserService {
         userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
             .eq(SysUser::getId, id)
             .set(SysUser::getPassword, passwordEncoder.encode(req.newPassword())));
+        sessionService.revokeAllForUser(id);
     }
 
     public Page<UserVO> pageUsers(int pageNum, int pageSize, String keyword) {
@@ -142,15 +192,22 @@ public class UserService {
                 .like(SysUser::getNickname, keyword))
             .orderByDesc(SysUser::getId);
         Page<SysUser> page = userMapper.selectPage(new Page<>(Math.max(pageNum, 1), size), query);
-        // shortcut: 每行单独查一次角色，管理员列表 pageSize<=100 时够用
+        List<Long> ids = page.getRecords().stream().map(SysUser::getId).toList();
+        Map<Long, List<String>> rolesByUser = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (UserRoleCodeRow row : userRoleMapper.selectRolesByUserIds(ids)) {
+                rolesByUser.computeIfAbsent(row.getUserId(), ignored -> new ArrayList<>()).add(row.getRoleCode());
+            }
+        }
         List<UserVO> rows = page.getRecords().stream()
-            .map(u -> UserVO.of(u, userRoleMapper.selectRoleCodes(u.getId())))
+            .map(u -> UserVO.of(u, rolesByUser.getOrDefault(u.getId(), List.of())))
             .toList();
         Page<UserVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         result.setRecords(rows);
         return result;
     }
 
+    @Transactional
     public void setStatus(Long targetId, Integer status) {
         if (status == null || (status != 0 && status != 1)) {
             throw new BizException("状态只能是 0（正常）或 1（禁用）");
@@ -162,6 +219,9 @@ public class UserService {
         userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
             .eq(SysUser::getId, targetId)
             .set(SysUser::getStatus, status));
+        if (status == 1) {
+            sessionService.revokeAllForUser(targetId);
+        }
     }
 
     @Transactional
@@ -182,6 +242,7 @@ public class UserService {
             link.setRoleId(role.getId());
             userRoleMapper.insert(link);
         }
+        sessionService.invalidateUserCache(targetId);
     }
 
     public List<SysRole> roles() {
@@ -203,5 +264,8 @@ public class UserService {
 
     private static String blankToNull(String value) {
         return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
+    public record LoginSession(LoginResponse response, String refreshCookieValue) {
     }
 }

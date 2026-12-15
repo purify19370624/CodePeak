@@ -2,6 +2,7 @@ package com.codeleap.problem.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -10,7 +11,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.codeleap.common.BizException;
@@ -35,6 +35,7 @@ import com.codeleap.problem.mapper.ProblemTemplateMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,15 +53,18 @@ public class ProblemService {
     private final ProblemTemplateMapper templateMapper;
     private final KnowledgeTagMapper tagMapper;
     private final ProblemTagMapper problemTagMapper;
+    private final boolean fullTextEnabled;
 
     public ProblemService(ProblemMapper problemMapper, ProblemTestCaseMapper testCaseMapper,
                           ProblemTemplateMapper templateMapper, KnowledgeTagMapper tagMapper,
-                          ProblemTagMapper problemTagMapper) {
+                          ProblemTagMapper problemTagMapper,
+                          @Value("${problem.search.fulltext-enabled:true}") boolean fullTextEnabled) {
         this.problemMapper = problemMapper;
         this.testCaseMapper = testCaseMapper;
         this.templateMapper = templateMapper;
         this.tagMapper = tagMapper;
         this.problemTagMapper = problemTagMapper;
+        this.fullTextEnabled = fullTextEnabled;
     }
 
     public Page<ProblemListVO> page(int pageNum, int pageSize, Integer difficulty, Long tagId, String type,
@@ -69,29 +73,16 @@ public class ProblemService {
         int current = Math.max(pageNum, 1);
         String requiredType = StringUtils.hasText(type) ? requireType(type) : null;
         String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        LambdaQueryWrapper<Problem> query = Wrappers.<Problem>lambdaQuery()
-            .eq(difficulty != null, Problem::getDifficulty, difficulty)
-            .eq(requiredType != null, Problem::getProblemType, requiredType)
-            .like(kw != null, Problem::getTitle, kw)
-            .orderByDesc(Problem::getId);
-        if (tagId != null) {
-            List<Long> problemIds = problemTagMapper.selectList(
-                    Wrappers.<ProblemTag>lambdaQuery().eq(ProblemTag::getTagId, tagId))
-                .stream()
-                .map(ProblemTag::getProblemId)
-                .distinct()
-                .toList();
-            if (problemIds.isEmpty()) {
-                Page<ProblemListVO> empty = new Page<>(current, size, 0);
-                empty.setRecords(List.of());
-                return empty;
-            }
-            query.in(Problem::getId, problemIds);
-        }
-        Page<Problem> page = problemMapper.selectPage(new Page<>(current, size), query);
-        // shortcut: 每行查一次标签，pageSize<=100 时够用；标签规模大了改成一条 join
+        boolean useFullText = fullTextEnabled && kw != null && kw.codePointCount(0, kw.length()) >= 2;
+        String fullTextQuery = useFullText
+            ? "\"" + kw.replace("\\", " ").replace("\"", " ") + "\""
+            : null;
+        Page<Problem> page = problemMapper.selectFilteredPage(
+            new Page<>(current, size), difficulty, tagId, requiredType, kw, fullTextQuery, useFullText);
+        Map<Long, List<TagVO>> tags = tagsByProblemIds(
+            page.getRecords().stream().map(Problem::getId).toList());
         List<ProblemListVO> rows = page.getRecords().stream()
-            .map(p -> ProblemListVO.of(p, tagsOf(p.getId())))
+            .map(p -> ProblemListVO.of(p, tags.getOrDefault(p.getId(), List.of())))
             .toList();
         Page<ProblemListVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         result.setRecords(rows);
@@ -106,7 +97,8 @@ public class ProblemService {
             .stream()
             .map(TemplateVO::of)
             .toList();
-        return ProblemDetailVO.of(problem, tagsOf(id), templates);
+        List<TagVO> tags = tagsByProblemIds(List.of(id)).getOrDefault(id, List.of());
+        return ProblemDetailVO.of(problem, tags, templates);
     }
 
     @Transactional
@@ -269,22 +261,31 @@ public class ProblemService {
         testCaseMapper.insert(testCase);
     }
 
-    private List<TagVO> tagsOf(Long problemId) {
+    /** 一页题目只查询两次关联表，避免按题目逐条查询标签。 */
+    private Map<Long, List<TagVO>> tagsByProblemIds(List<Long> problemIds) {
+        if (problemIds == null || problemIds.isEmpty()) {
+            return Map.of();
+        }
         List<ProblemTag> links = problemTagMapper.selectList(Wrappers.<ProblemTag>lambdaQuery()
-            .eq(ProblemTag::getProblemId, problemId)
+            .in(ProblemTag::getProblemId, problemIds)
             .orderByAsc(ProblemTag::getId));
         if (links.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
         List<Long> tagIds = links.stream().map(ProblemTag::getTagId).distinct().toList();
         Map<Long, String> names = tagMapper
             .selectList(Wrappers.<KnowledgeTag>lambdaQuery().in(KnowledgeTag::getId, tagIds))
             .stream()
             .collect(Collectors.toMap(KnowledgeTag::getId, KnowledgeTag::getName));
-        return links.stream()
-            .filter(link -> names.containsKey(link.getTagId()))
-            .map(link -> new TagVO(link.getTagId(), names.get(link.getTagId())))
-            .toList();
+        Map<Long, List<TagVO>> result = new HashMap<>();
+        for (ProblemTag link : links) {
+            String name = names.get(link.getTagId());
+            if (name != null) {
+                result.computeIfAbsent(link.getProblemId(), ignored -> new ArrayList<>())
+                    .add(new TagVO(link.getTagId(), name));
+            }
+        }
+        return result;
     }
 
     private List<Long> existingTagIds(List<Long> tagIds) {
@@ -355,6 +356,8 @@ public class ProblemService {
         problem.setSampleOutput(blankToNull(req.sampleOutput()));
         problem.setTimeComplexity(blankToNull(req.timeComplexity()));
         problem.setSpaceComplexity(blankToNull(req.spaceComplexity()));
+        problem.setTimeLimitMs(req.timeLimitMs() == null ? 1000 : req.timeLimitMs());
+        problem.setMemoryLimitMb(req.memoryLimitMb() == null ? 256 : req.memoryLimitMb());
     }
 
     private static String requireType(String type) {

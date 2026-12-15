@@ -12,30 +12,88 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 环境变量直接拼出 jdbc url，docker-compose 只传 HOST/PORT/NAME
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:code_leap}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    # 连接信息不入库：本地放 application-local.yml，容器用环境变量
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 1000
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
+      host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      password: ${REDIS_PASSWORD}
       database: ${REDIS_DATABASE:0}
       timeout: 3s
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 已有库没有 flyway_schema_history 时从 0 基线开始，随后执行带 IF NOT EXISTS 的 V1。
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
-    # 开发期打印 SQL，上线前改成 NoLoggingImpl 或关闭
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 默认不打印 SQL 参数；需要排查本地查询时再在 application-local.yml 中显式开启。
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
   global-config:
     banner: false
     db-config:
       id-type: auto
 
 jwt:
-  # 生产必须用环境变量覆盖；HS256 要求至少 32 字节
-  secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
-  expire: ${JWT_EXPIRE:7d}
+  # 本地写 application-local.yml，容器用环境变量；HS256 要求至少 32 字节
+  secret: ${JWT_SECRET}
+  expire: ${JWT_EXPIRE:15m}
+
+auth:
+  login:
+    max-failed-per-user: ${LOGIN_MAX_FAILED_PER_USER:5}
+    max-failed-per-ip: ${LOGIN_MAX_FAILED_PER_IP:30}
+    window-seconds: ${LOGIN_FAILURE_WINDOW_SECONDS:900}
+    rate-limit-redis-enabled: ${LOGIN_RATE_LIMIT_REDIS_ENABLED:true}
+  refresh:
+    expire: ${AUTH_REFRESH_EXPIRE:30d}
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+  cache:
+    redis-enabled: ${AUTH_CACHE_REDIS_ENABLED:true}
+    ttl: ${AUTH_CACHE_TTL:10m}
+
+judge:
+  # 默认为当前判题机地址，部署时仍可通过 JUDGE_URL 覆盖。
+  base-url: ${JUDGE_URL:http://47.94.207.87:5050}
+  # 与 go-judge 的 -auth-token 保持一致，通过 Authorization: Bearer 发送。
+  auth-token: ${JUDGE_AUTH_TOKEN:}
+  # 同时判题的 worker 数，应与 go-judge 的 --parallelism 对齐
+  parallelism: ${JUDGE_PARALLELISM:2}
+  max-attempts: ${JUDGE_MAX_ATTEMPTS:3}
+  lease-seconds: ${JUDGE_LEASE_SECONDS:180}
+  heartbeat-interval-ms: ${JUDGE_HEARTBEAT_INTERVAL_MS:30000}
+  retry-backoff-seconds: ${JUDGE_RETRY_BACKOFF_SECONDS:5}
+  case-batch-size: ${JUDGE_CASE_BATCH_SIZE:8}
+  dispatch-interval-ms: ${JUDGE_DISPATCH_INTERVAL_MS:500}
+  reap-interval-ms: ${JUDGE_REAP_INTERVAL_MS:30000}
+  max-submissions-per-minute: ${JUDGE_MAX_SUBMISSIONS_PER_MINUTE:10}
+  rate-limit-redis-enabled: ${JUDGE_RATE_LIMIT_REDIS_ENABLED:true}
+  max-active-per-user: ${JUDGE_MAX_ACTIVE_PER_USER:3}
+  max-queue-size: ${JUDGE_MAX_QUEUE_SIZE:200}
+
+problem:
+  search:
+    fulltext-enabled: ${PROBLEM_SEARCH_FULLTEXT_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}

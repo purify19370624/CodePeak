@@ -22,6 +22,8 @@ public record ProblemSaveRequest(
     @Size(max = 50, message = "时间复杂度最长 50") String timeComplexity,
     @Size(max = 50, message = "空间复杂度最长 50") String spaceComplexity,
     List<Long> tagIds,
-    List<@Valid TemplateItem> templates
+    List<@Valid TemplateItem> templates,
+    @Min(value = 100, message = "时间限制至少 100ms") @Max(value = 10000, message = "时间限制最多 10000ms") Integer timeLimitMs,
+    @Min(value = 16, message = "内存限制至少 16MB") @Max(value = 1024, message = "内存限制最多 1024MB") Integer memoryLimitMb
 ) {
 }

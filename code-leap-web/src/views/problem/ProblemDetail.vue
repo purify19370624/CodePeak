@@ -8,9 +8,13 @@
           <el-tag type="info">{{ typeLabel(problem.type) }}</el-tag>
           <el-tag v-for="tag in problem.tags" :key="tag.id">{{ tag.name }}</el-tag>
           <span class="limit">
+            时间限制 {{ problem.timeLimitMs }} ms · 内存限制 {{ problem.memoryLimitMb }} MB ·
             时间复杂度 {{ problem.timeComplexity || '未标注' }} · 空间复杂度 {{ problem.spaceComplexity || '未标注' }}
           </span>
         </div>
+        <router-link :to="{ name: 'submission-history', query: { problemId: problem.id } }" class="history-link">
+          查看本题提交记录
+        </router-link>
       </div>
 
       <el-card class="block" shadow="never">
@@ -51,15 +55,20 @@
         <template #header>
           <div class="editor-head">
             <span>代码编辑器</span>
-            <el-select v-model="language" class="lang" @change="applyTemplate">
-              <el-option v-for="item in languages" :key="item" :label="item" :value="item" />
+            <el-select v-model="language" class="lang" @change="changeLanguage">
+              <el-option v-for="item in languages" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </div>
         </template>
-        <el-input v-model="code" type="textarea" :rows="18" class="code" spellcheck="false" />
+        <CodeEditor
+          v-model="code"
+          :language="activeLanguage"
+          @change="queueDraftSave"
+        />
         <div class="actions">
-          <el-button type="primary" @click="submit">提交</el-button>
-          <span class="hint">判题模块尚未接入，当前提交只做本地提示</span>
+          <el-button type="primary" :loading="submitting" @click="submit">提交</el-button>
+          <el-button :disabled="!hasDraft" @click="restoreTemplate">恢复模板</el-button>
+          <span class="hint">{{ draftHint }}</span>
         </div>
       </el-card>
       <el-alert v-else :closable="false" type="info" title="该题型暂不支持在线作答" />
@@ -69,39 +78,150 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getProblem } from '../../api/problem'
-import { difficultyOf, typeLabel } from '../../utils/problem'
+import { submitJudge } from '../../api/judge'
+import { JUDGE_LANGUAGES, difficultyOf, typeLabel } from '../../utils/problem'
+import { useUserStore } from '../../stores/user'
 
 const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 const loading = ref(true)
 const problem = ref(null)
-const language = ref('')
+const language = ref('cpp')
 const code = ref('')
+const submitting = ref(false)
+const languages = JUDGE_LANGUAGES
+const CodeEditor = defineAsyncComponent(() => import('../../components/CodeEditor.vue'))
+const drafts = ref({})
+const activeLanguage = ref('cpp')
+let draftTimer = null
+let draftStorageKey = ''
 
-const languages = computed(() =>
-  problem.value?.templates?.length ? problem.value.templates.map((item) => item.language) : ['cpp'],
-)
+const hasDraft = computed(() => {
+  if (!problem.value) return false
+  return Object.prototype.hasOwnProperty.call(drafts.value, language.value)
+})
 
-function applyTemplate() {
-  code.value = problem.value?.templates?.find((item) => item.language === language.value)?.code ?? ''
+const draftHint = computed(() => (hasDraft.value ? '当前语言草稿已保存在本机' : '提交后进入后台判题，结果会自动刷新'))
+
+function templateFor(lang) {
+  return problem.value?.templates?.find((item) => item.language === lang)?.code ?? ''
 }
 
-function submit() {
-  ElMessage.info('判题模块尚未接入，代码不会被提交')
+function loadDrafts() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(draftStorageKey) || '{}')
+    drafts.value = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    drafts.value = {}
+  }
+}
+
+function persistDrafts() {
+  try {
+    if (Object.keys(drafts.value).length === 0) localStorage.removeItem(draftStorageKey)
+    else localStorage.setItem(draftStorageKey, JSON.stringify(drafts.value))
+  } catch {
+    // 存储不可用时保持当前编辑内容，不阻断作答。
+  }
+}
+
+function saveCurrentDraft() {
+  clearTimeout(draftTimer)
+  draftTimer = null
+  if (!problem.value || !activeLanguage.value) return
+  drafts.value[activeLanguage.value] = code.value
+  persistDrafts()
+}
+
+function queueDraftSave() {
+  if (!problem.value) return
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(saveCurrentDraft, 250)
+}
+
+async function changeLanguage(nextLanguage) {
+  const previous = activeLanguage.value
+  if (nextLanguage === previous) return
+  const saved = Object.prototype.hasOwnProperty.call(drafts.value, previous)
+    ? drafts.value[previous]
+    : templateFor(previous)
+  if (code.value !== saved) {
+    try {
+      await ElMessageBox.confirm(
+        '切换后会把当前代码保存在本机草稿，确定切换语言吗？',
+        '切换语言',
+        { type: 'info', confirmButtonText: '切换', cancelButtonText: '留在当前语言' },
+      )
+    } catch {
+      language.value = previous
+      return
+    }
+  }
+  saveCurrentDraft()
+  activeLanguage.value = nextLanguage
+  code.value = Object.prototype.hasOwnProperty.call(drafts.value, nextLanguage)
+    ? drafts.value[nextLanguage]
+    : templateFor(nextLanguage)
+}
+
+async function restoreTemplate() {
+  try {
+    await ElMessageBox.confirm('恢复模板会删除当前语言的本地草稿。', '恢复模板', {
+      type: 'warning',
+      confirmButtonText: '恢复',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  delete drafts.value[language.value]
+  persistDrafts()
+  code.value = templateFor(language.value)
+}
+
+async function submit() {
+  if (!problem.value) return
+  if (!code.value.trim()) {
+    ElMessage.warning('请先填写代码')
+    return
+  }
+  submitting.value = true
+  try {
+    saveCurrentDraft()
+    const id = await submitJudge({
+      problemId: problem.value.id,
+      language: language.value,
+      code: code.value,
+    })
+    await router.push(`/submissions/${id}`)
+  } finally {
+    submitting.value = false
+  }
 }
 
 onMounted(async () => {
   try {
     problem.value = await getProblem(route.params.id)
-    language.value = languages.value[0]
-    applyTemplate()
+    draftStorageKey = `codeleap:drafts:${userStore.user?.id ?? 'anonymous'}:${problem.value.id}`
+    loadDrafts()
+    const supported = languages.find((item) =>
+      problem.value.templates?.some((template) => template.language === item.value),
+    )
+    language.value = supported?.value ?? 'cpp'
+    activeLanguage.value = language.value
+    code.value = Object.prototype.hasOwnProperty.call(drafts.value, language.value)
+      ? drafts.value[language.value]
+      : templateFor(language.value)
   } finally {
     loading.value = false
   }
 })
+
+onUnmounted(() => clearTimeout(draftTimer))
 </script>
 
 <style scoped>
@@ -120,6 +240,13 @@ onMounted(async () => {
 .limit {
   color: var(--el-text-color-secondary);
   font-size: 13px;
+}
+.history-link {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--el-color-primary);
+  font-size: 13px;
+  text-decoration: none;
 }
 .block,
 .el-row {
@@ -157,10 +284,6 @@ h4 {
 }
 .lang {
   width: 140px;
-}
-.code :deep(textarea) {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 13px;
 }
 .actions {
   display: flex;

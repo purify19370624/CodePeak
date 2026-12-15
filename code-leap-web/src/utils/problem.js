@@ -23,6 +23,17 @@ export const COMPLEXITIES = [
   'O(n!)',
 ]
 
+export const JUDGE_LANGUAGES = [
+  { value: 'cpp', label: 'C++' },
+  { value: 'java', label: 'Java' },
+  { value: 'python', label: 'Python' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'javascript', label: 'JavaScript' },
+]
+
+export const languageLabel = (value) =>
+  JUDGE_LANGUAGES.find((item) => item.value === value)?.label ?? value
+
 export const difficultyOf = (value) =>
   DIFFICULTIES.find((item) => item.value === value) ?? { label: '未知', type: 'info' }
 

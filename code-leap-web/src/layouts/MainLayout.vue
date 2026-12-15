@@ -3,6 +3,7 @@
     <el-aside width="200px">
       <el-menu router :default-active="$route.path">
         <el-menu-item index="/">题库</el-menu-item>
+        <el-menu-item index="/submissions">提交记录</el-menu-item>
         <el-menu-item index="/diagnosis">错因诊断</el-menu-item>
         <el-menu-item index="/analytics">学情分析</el-menu-item>
         <el-menu-item index="/recommendation">推荐</el-menu-item>
@@ -32,19 +33,25 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
 const router = useRouter()
 
-function onCommand(command) {
+onMounted(() => {
+  // 先用本地摘要渲染页面，再后台核对账号状态和角色。
+  store.fetchMe().catch(() => {})
+})
+
+async function onCommand(command) {
   if (command === 'profile') {
     router.push('/profile')
     return
   }
-  store.logout()
-  router.push('/login')
+  await store.logout()
+  await router.push('/login')
 }
 </script>
 

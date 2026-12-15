@@ -1,7 +1,8 @@
 import http from './http'
 
 export const register = (data) => http.post('/api/user/register', data)
-export const login = (data) => http.post('/api/user/login', data)
+export const login = (data) => http.post('/api/user/login', data, { skipAuthRefresh: true })
+export const logout = (config = {}) => http.post('/api/user/logout', null, config)
 export const getMe = () => http.get('/api/user/me')
 export const updateProfile = (data) => http.put('/api/user/profile', data)
 export const changePassword = (data) => http.put('/api/user/password', data)

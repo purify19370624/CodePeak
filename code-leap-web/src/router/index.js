@@ -11,6 +11,7 @@ export const routes = [
     children: [
       { path: '', name: 'problem-list', component: () => import('../views/problem/ProblemList.vue') },
       { path: 'problems/:id', name: 'problem-detail', component: () => import('../views/problem/ProblemDetail.vue') },
+      { path: 'submissions', name: 'submission-history', component: () => import('../views/judge/SubmissionHistory.vue') },
       { path: 'submissions/:id', name: 'judge-submission', component: () => import('../views/judge/SubmissionResult.vue') },
       { path: 'diagnosis', name: 'diagnosis', component: () => import('../views/diagnosis/DiagnosisList.vue') },
       { path: 'analytics', name: 'analytics', component: () => import('../views/analytics/AnalyticsOverview.vue') },
@@ -25,16 +26,17 @@ export const routes = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
-// 守卫：没 token 去登录；有 token 没用户信息就先拉一次（刷新后的场景）；管理员页要 ADMIN
+// 守卫：有本地用户摘要时立即放行，由布局在后台校验；缺少摘要时才阻塞获取。
 router.beforeEach(async (to) => {
   if (to.meta.public) return true
   const store = useUserStore()
-  if (!store.isLogin) return { name: 'login', query: { redirect: to.fullPath } }
+  if (!store.isLogin && !(await store.restoreSession())) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
   if (!store.user) {
     try {
       await store.fetchMe()
     } catch {
-      store.logout()
       return { name: 'login', query: { redirect: to.fullPath } }
     }
   }

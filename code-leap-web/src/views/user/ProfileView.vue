@@ -52,7 +52,6 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { changePassword, updateProfile } from '../../api/user'
 import { useUserStore } from '../../stores/user'
 

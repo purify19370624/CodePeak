@@ -1,82 +1,142 @@
 # CodeLeap
 
-在线判题 + AI 错误归因平台。
+在线判题与代码学习平台。
 
-- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Plus + MySQL + Redis + Spring Security（JWT）
-- `code-leap-web`：Vue 3 + Vite + Element Plus + Pinia
-- `deploy`：Dockerfile、docker-compose（mysql / redis / server / nginx）
+- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Plus、MySQL、Redis、Spring Security（JWT）、Flyway、Actuator
+- `code-leap-web`：Vue 3、Vite、Element Plus（按需加载）、Pinia
+- `deploy`：前后端多阶段镜像、Compose、Nginx、go-judge 镜像说明
 
 ## 本地启动
 
-```bash
-# 1. 起依赖（或用自己的 MySQL / Redis，直接改环境变量）
-cd deploy && docker compose up -d mysql redis
+本地数据库、Redis 和判题机地址写在 `code-leap-server/src/main/resources/application-local.yml`（已被 Git 忽略）：
 
-# 2. 后端（首次会下载 Sa-Token 依赖）
+- `spring.datasource.*`
+- `spring.data.redis.*`
+- `judge.base-url`
+
+默认激活 `local` profile。数据库升级由 Flyway 自动完成，不再需要手工执行建表 SQL。
+
+```bash
+# 后端（首次会下载 Maven 依赖）
 cd code-leap-server && mvn spring-boot:run
 
-# 3. 前端
+# 前端
 cd code-leap-web && npm install && npm run dev
 ```
 
-启动后：后端 `http://localhost:8080/api/health`，前端 `http://localhost:5173`（`/api` 已代理到后端）。
+- 后端存活检查：`http://localhost:8080/api/health/live`
+- 后端就绪检查：`http://localhost:8080/api/health/ready`
+- 前端：`http://localhost:5173`，开发服务器会把 `/api` 代理到后端
 
-## 配置项（自己填）
+## 基本配置
 
-都在 `code-leap-server/src/main/resources/application.yml`，用环境变量覆盖，括号内是默认值：
+公开的 `application.yml` 只放环境变量占位符，本地值写 `application-local.yml`。
 
 | 变量 | 说明 |
 | --- | --- |
-| `DB_HOST` / `DB_PORT` | 数据库地址（localhost / 3306） |
-| `DB_NAME` | 库名（code_leap） |
-| `DB_USERNAME` / `DB_PASSWORD` | 账号密码（root / 空） |
-| `REDIS_HOST` / `REDIS_PORT` | Redis 地址（localhost / 6379） |
-| `REDIS_PASSWORD` / `REDIS_DATABASE` | 密码（空）、库号（0） |
-| `JWT_SECRET` / `JWT_EXPIRE` | HS256 密钥（开发默认值，**生产必须换**）、有效期（7d） |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | MySQL JDBC URL、账号、密码 |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis 地址、端口、密码 |
+| `JWT_SECRET` / `JWT_EXPIRE` | HS256 密钥（至少 32 字节）、访问令牌有效期（默认 15 分钟） |
+| `AUTH_REFRESH_EXPIRE` | HttpOnly 刷新会话有效期（默认 30 天） |
+| `AUTH_COOKIE_SECURE` | 刷新 Cookie 是否只通过 HTTPS 发送；生产 HTTPS 环境应设为 `true` |
+| `AUTH_CACHE_TTL` | Redis 中会话、用户状态和角色上下文的最长缓存时间（默认 10 分钟） |
+| `LOGIN_MAX_FAILED_PER_USER` / `LOGIN_MAX_FAILED_PER_IP` | 登录失败限流阈值，默认同一账号 5 次、同一 IP 30 次 |
+| `LOGIN_FAILURE_WINDOW_SECONDS` | 登录失败计数窗口，默认 900 秒 |
+| `JUDGE_URL` | go-judge 地址，默认 `http://47.94.207.87:5050`；部署时可用环境变量覆盖 |
+| `JUDGE_AUTH_TOKEN` | go-judge 启用 `-auth-token` 后使用的 Bearer Token；生产环境应与判题机保持一致 |
+| `JUDGE_PARALLELISM` | worker 数（默认 2），不应超过 go-judge 的 `--parallelism` |
+| `JUDGE_MAX_SUBMISSIONS_PER_MINUTE` | 单用户每分钟提交上限（默认 10） |
+| `JUDGE_MAX_ACTIVE_PER_USER` | 单用户同时排队或判题的提交上限（默认 3） |
+| `JUDGE_MAX_QUEUE_SIZE` | 全局等待队列上限（默认 200） |
+| `JUDGE_MAX_ATTEMPTS` | 单个任务最多领取次数（默认 3） |
+| `JUDGE_LEASE_SECONDS` | worker 任务租约时长（默认 180 秒） |
+| `JUDGE_CASE_BATCH_SIZE` | 单次请求提交给判题机的测试点数（默认 8） |
+| `PROBLEM_SEARCH_FULLTEXT_ENABLED` | 标题搜索是否使用 MySQL ngram 全文索引（默认开启） |
 
-单测用 H2 内存库（`src/test/resources/application-test.yml`），不依赖本机 MySQL、Redis。
+`SPRING_PROFILES_ACTIVE=prod` 会启用 `application-prod.yml`，关闭 MyBatis SQL 参数输出，防止源代码、测试数据和密码哈希进入日志。
 
-## 接口规范
+登录失败次数会在账号和来源地址两个维度计数；达到阈值后返回 `429`，登录成功后清除该账号和来源地址的失败计数。Redis 不可用时退回单实例内存计数。
 
-- 统一前缀 `/api`（`server.servlet.context-path`），路径按模块分组，如 `/api/problem/list`。
-- 统一响应体：`{ "code": 0, "message": "ok", "data": ... }`，`code = 0` 表示成功，非 0 等于 HTTP 状态码；失败时 `data` 为 `null`。
-- 错误码：`400` 参数错误、`401` 未登录/登录过期、`403` 无权限、`404` 接口不存在、`500` 服务端异常。异常统一由 `GlobalExceptionHandler` 包装，Controller 里不要自己拼错误 JSON。
-- 校验：请求体用 `@Valid` + `jakarta.validation` 注解，Controller 类加 `@Validated` 后 `@RequestParam` 也能校验；校验失败自动返回 400 + 具体字段信息。
-- 认证：Spring Security + JWT，无状态。`POST /api/user/login` 返回 `{ token, user }`，之后每个请求带 `Authorization: Bearer <token>`。
-  - 放行：`/api/health`、`/api/user/login`、`/api/user/register`；其余都要登录；`/api/admin/**` 要 `ADMIN` 角色。
-  - 角色和账号状态每个请求从库里读，所以禁用账号、改角色立即生效；改密码后旧 token 全部失效。
-  - 退出登录：JWT 无状态，前端删掉 token 即可（没有服务端黑名单，要做到强制下线需另加 Redis 黑名单）。
-- 分页：用 MyBatis-Plus 的 `Page<T>`，请求参数固定 `pageNum`、`pageSize`（从 1 开始），响应 `data` 为 `{ records, total, size, current, pages }`。
-- 跨域：`CorsConfig` 只放行 `localhost`/`127.0.0.1` 开发端口；生产走 nginx 同源转发 `/api`，不跨域。
+访问令牌只携带短期 JWT。刷新令牌保存在 HttpOnly、SameSite=Lax 的 Cookie 中，服务端数据库只保存其 SHA-256 哈希；页面重新打开时会自动刷新访问令牌，每次刷新都会轮换令牌。退出登录、修改密码或管理员禁用账号会撤销对应会话，已签发的访问令牌随即失效。
 
-## 题库接口
+已登录请求优先从 Redis 读取会话、账号状态和角色，缓存未命中时才组合查询数据库；角色调整、禁用账号、改密和退出会主动清除缓存。前端会保存非敏感用户摘要，页面刷新时立即渲染并后台校验，访问令牌到期前也会主动刷新。
+
+## 判题执行模型
+
+- 五种语言：`cpp`、`java`、`python`、`rust`、`javascript`；代码全部交给独立 go-judge 服务执行。
+- 提交先写入 `judge_submission` 的 `PENDING` 状态，再由固定 worker 领取。
+- 领取任务会取得租约并增加尝试次数；执行线程定期续租。进程中断、判题机异常或结果写库失败后，过期租约会被重新领取。
+- 可重试异常按退避时间重新排队，达到最大尝试次数后进入 `SE`，不会无限占用 worker。
+- 提交入口同时限制单用户频率、单用户活动任务数和全局等待队列长度，超限返回 HTTP `429`。
+- 状态包括 `PENDING`、`JUDGING`、`AC`、`WA`、`TLE`、`MLE`、`OLE`、`RE`、`CE`、`SE`。
+- 题目限制会叠加语言倍率，并应用语言最低启动时间和内存兜底，避免极低限制把正常的 JVM、Node 启动误判为超时或内存超限。
+- 程序实际耗时超过限制即判为超时；输出窗口为期望输出两倍加 1KB，最低 64KB、最高 32MB。被 go-judge 截断的输出也会识别为 `OLE`。
+- Java 代码必须使用默认包，主类名固定为 `Main`。
+
+生产环境必须给 go-judge 配置 `-auth-token`，并在后端设置相同的 `JUDGE_AUTH_TOKEN`。同时应在安全组或主机防火墙中限制 5050 端口，只允许后端服务器访问，防止外部请求绕过平台限流并占满沙盒。就绪接口的 `components.judgeAuth` 会显示 `CONFIGURED` 或 `MISSING`。
+
+前端使用按需加载的 CodeMirror，提供行号、语法高亮和括号匹配；每道题按语言在浏览器保存草稿。结果页展示逐测试点结果，采用渐进退避轮询，页面切到后台时暂停，网络中断后会自动恢复，也可以手动刷新。
+
+## 数据库迁移
+
+Flyway 脚本位于 `code-leap-server/src/main/resources/db/migration`：
+
+- `V1__baseline_schema.sql`：完整基础结构，对已有表使用 `IF NOT EXISTS`。
+- `V2__judge_schema.sql`：题目资源限制、判题表和租约字段；会先查询 `information_schema`，兼容手工执行过旧版 SQL 的数据库。
+- `V3__judge_case_results.sql`：逐测试点结果，不包含隐藏输入和期望输出。
+- `V4__problem_title_fulltext.sql`：题目标题的 MySQL ngram 全文索引。
+- `V5__user_sessions.sql`：可撤销的刷新会话和令牌哈希。
+
+已有数据库首次启动时，如果不存在 `flyway_schema_history`，会先建立版本 0 基线，再安全执行上述脚本。升级前仍建议备份数据库。
+
+后端测试使用 H2 和 `src/test/resources/schema.sql`，不依赖本机 MySQL、Redis 或真实判题机；前端提供 `npm test` 组件测试和 `npm run test:e2e` 浏览器测试。
+
+## 接口约定
+
+- 统一前缀 `/api`，响应体为 `{ "code": 0, "message": "ok", "data": ... }`。
+- 常规错误使用 `400`、`401`、`403`、`404`、`409`、`429`、`500` 等 HTTP 状态码，业务码与之一致。
+- 除 `/api/health/**`、登录、刷新、退出和注册外，其余接口均需 `Authorization: Bearer <token>`。
+- `/api/admin/**` 和管理端监控端点 `/api/actuator/**` 需要 `ADMIN` 角色。
+- 分页参数为 `pageNum`、`pageSize`，响应包含 `records`、`total`、`size`、`current`、`pages`。
+
+题库接口与筛选参数保持原有约定；题目列表的标签采用批量查询，按标签筛选直接使用数据库分页和 `EXISTS`，不会先把全部题目 ID 加载到内存。标题搜索对至少两个字符的关键词使用 ngram 全文索引，短关键词自动回退到 `LIKE`。
+
+判题接口：
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/api/problem/list` | 登录 | 分页，参数 `pageNum`、`pageSize`、`keyword`、`difficulty`、`type`、`tagId` |
-| GET | `/api/problem/{id}` | 登录 | 详情，含知识点和代码模板，不含隐藏用例 |
-| GET | `/api/problem/tags` | 登录 | 知识点列表（筛选题库用） |
-| POST / PUT / DELETE | `/api/admin/problems[/{id}]` | ADMIN | 新增 / 修改 / 删除题目；知识点 `tagIds` 和代码模板 `templates` 随题目整体提交 |
-| GET / POST / PUT / DELETE | `/api/admin/problems/{id}/test-cases[/{caseId}]` | ADMIN | 测试用例管理 |
-| POST | `/api/admin/problems/{id}/test-cases/import` | ADMIN | 批量导入文本：用例间 `===` 分隔，输入输出间 `---` 分隔 |
-| POST / PUT / DELETE | `/api/admin/tags[/{id}]` | ADMIN | 知识点管理 |
+| POST | `/api/judge/submit` | 登录 | 请求体 `{ problemId, language, code }`，返回提交 ID |
+| GET | `/api/judge/{id}` | 登录 | 只能查询自己的提交状态和结果 |
+| GET | `/api/judge/history` | 登录 | 当前用户的分页提交历史，支持 `pageNum`、`pageSize`、`problemId`；列表不含源代码 |
 
-- `difficulty`：`1` 简单、`2` 中等、`3` 困难；`type`：`PROGRAMMING` 编程题、`CHOICE` 选择题、`FILL` 填空题。
-- `timeComplexity` / `spaceComplexity` 是题面里的复杂度标注（如 `O(n log n)`、`O(n)`），不是判题资源限制。
-- 删除题目是逻辑删除；删除知识点会同时解除题目上的绑定。
+提交详情只向提交者返回源代码，结果页可以展开查看并再次提交；用户可以从侧栏“提交记录”或题目详情进入历史列表。
 
-## 数据访问约定
+## 健康检查与指标
 
-- Mapper 接口放在各模块 `mapper` 子包，接口上标 `@Mapper`（不做全包扫描，避免把 service 接口误注册成 Mapper）。
-- Mapper XML 放 `src/main/resources/mapper/**/*.xml`。
-- 分页插件已在 `MybatisPlusConfig` 注册（MySQL 方言）。
-- 数据库建表：题库模块见 `code-leap-server/src/main/resources/db/problem.sql`，启动前在目标库执行一次；测试库结构见 `src/test/resources/schema.sql`。
+- `GET /api/health/live`：只判断应用进程是否能响应，用作容器存活检查。
+- `GET /api/health/ready`：依次检查 MySQL、Redis 和 go-judge，任意一项失败返回 `503` 及分项状态。
+- `GET /api/actuator/prometheus`：Prometheus 格式指标，仅管理员可访问。
 
-## 部署
+判题指标包括当前执行任务数、等待队列数量、最久等待时间、单次尝试耗时，以及按终态状态统计的完成数量。
+
+判题机支持一次请求运行多个测试点，默认每批 8 个（`JUDGE_CASE_BATCH_SIZE`）。每个已执行测试点的状态、耗时、内存和错误说明保存在 `judge_case_result`，不保存隐藏输入和期望输出；提交详情只向提交者返回这些测试点结果。
+
+## 构建与部署
 
 ```bash
 cd deploy
-MYSQL_ROOT_PASSWORD=xxx REDIS_PASSWORD=yyy docker compose up -d --build
+MYSQL_ROOT_PASSWORD='数据库 root 密码' \
+MYSQL_APP_PASSWORD='应用数据库密码' \
+REDIS_PASSWORD='Redis 密码' \
+JWT_SECRET='至少32字节的随机密钥' \
+JUDGE_URL='http://判题机IP:5050' \
+docker compose up -d --build
 ```
 
-compose 会把 `server` 的数据库/Redis 地址指向容器内的 `mysql`、`redis`。
+- `server` 镜像在 Maven 多阶段构建中执行全部测试，再复制可执行 JAR。
+- `web` 镜像在 Node 多阶段构建中执行 `npm ci` 和 `npm run build`，最终由 Nginx 提供静态文件。
+- MySQL 使用独立应用账号；Compose 默认不向宿主机暴露 MySQL 和 Redis 端口。
+- 本机调试需要使用数据库端口时，可叠加 `docker-compose.dev.yml`，它只绑定 `127.0.0.1`。
+- go-judge 按 [deploy/judge/README.md](deploy/judge/README.md) 独立部署；不要把判题容器和业务服务放在同一信任边界。
+
+仅重新构建镜像可以执行 `sh deploy/build.sh`，可用 `IMAGE_TAG=<提交号>` 固定镜像版本。

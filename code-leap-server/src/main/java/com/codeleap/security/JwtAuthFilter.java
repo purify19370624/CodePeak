@@ -7,6 +7,8 @@ import java.util.Objects;
 import com.codeleap.user.entity.SysUser;
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.mapper.SysUserRoleMapper;
+import com.codeleap.user.mapper.UserSessionMapper;
+import com.codeleap.user.entity.UserSession;
 
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -29,11 +31,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtService jwt;
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final UserSessionMapper sessionMapper;
+    private final AuthCacheService authCache;
 
-    public JwtAuthFilter(JwtService jwt, SysUserMapper userMapper, SysUserRoleMapper userRoleMapper) {
+    public JwtAuthFilter(JwtService jwt, SysUserMapper userMapper, SysUserRoleMapper userRoleMapper,
+                         UserSessionMapper sessionMapper, AuthCacheService authCache) {
         this.jwt = jwt;
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
+        this.sessionMapper = sessionMapper;
+        this.authCache = authCache;
     }
 
     @Override
@@ -51,15 +58,39 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(Claims claims) {
-        SysUser user = userMapper.selectById(Long.valueOf(claims.getSubject()));
-        if (user == null || !user.isEnabled()
-            || !Objects.equals(claims.get("pv", Integer.class), user.getPassword().hashCode())) {
+        String sessionId = claims.get("sid", String.class);
+        if (sessionId == null) {
             return;
         }
-        List<SimpleGrantedAuthority> authorities = userRoleMapper.selectRoleCodes(user.getId()).stream()
+        AuthCacheService.AuthContext context = authCache.get(sessionId);
+        if (context == null) {
+            context = loadAndCache(claims, sessionId);
+        }
+        if (context == null || !context.enabled()
+            || !Objects.equals(claims.get("pv", Integer.class), context.passwordFingerprint())) {
+            return;
+        }
+        List<SimpleGrantedAuthority> authorities = context.roles().stream()
             .map(code -> new SimpleGrantedAuthority("ROLE_" + code))
             .toList();
         SecurityContextHolder.getContext().setAuthentication(
-            new UsernamePasswordAuthenticationToken(user.getId(), null, authorities));
+            new UsernamePasswordAuthenticationToken(context.userId(), null, authorities));
+    }
+
+    private AuthCacheService.AuthContext loadAndCache(Claims claims, String sessionId) {
+        UserSession session = sessionMapper.selectById(sessionId);
+        if (session == null || session.getRevokedAt() != null
+            || !session.getExpiresAt().isAfter(java.time.LocalDateTime.now())) {
+            return null;
+        }
+        SysUser user = userMapper.selectById(Long.valueOf(claims.getSubject()));
+        if (user == null || !Objects.equals(session.getUserId(), user.getId())) {
+            return null;
+        }
+        List<String> roles = userRoleMapper.selectRoleCodes(user.getId());
+        AuthCacheService.AuthContext context = AuthCacheService.context(
+            user.getId(), user.getPassword(), user.isEnabled(), roles, session.getExpiresAt());
+        authCache.put(sessionId, context, session.getExpiresAt());
+        return context;
     }
 }
