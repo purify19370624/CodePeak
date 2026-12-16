@@ -9,16 +9,16 @@
         @keyup.enter="search"
         @clear="search"
       />
-      <el-select v-model="query.difficulty" placeholder="难度" clearable class="select">
+      <el-button type="primary" @click="search">搜索</el-button>
+      <el-select v-model="query.difficulty" placeholder="难度" clearable class="select" @change="search">
         <el-option v-for="item in DIFFICULTIES" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
-      <el-select v-model="query.type" placeholder="题型" clearable class="select">
+      <el-select v-model="query.type" placeholder="题型" clearable class="select" @change="search">
         <el-option v-for="item in PROBLEM_TYPES" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
-      <el-select v-model="query.tagId" placeholder="知识点" clearable filterable class="select">
+      <el-select v-model="query.tagId" placeholder="知识点" clearable filterable class="select" @change="search">
         <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
       </el-select>
-      <el-button type="primary" @click="search">筛选</el-button>
       <el-button @click="reset">重置</el-button>
       <span class="spacer" />
       <el-button v-if="store.isAdmin" plain type="primary" @click="router.push('/admin/problems')">

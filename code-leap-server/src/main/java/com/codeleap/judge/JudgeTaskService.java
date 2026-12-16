@@ -248,7 +248,6 @@ public class JudgeTaskService {
 
             int timeLimitMs = language.effectiveTimeLimitMs(limit(problem.getTimeLimitMs(), 1000));
             int memoryLimitMb = language.effectiveMemoryLimitMb(limit(problem.getMemoryLimitMb(), 256));
-
             GoJudgeClient.Result compile = goJudgeClient.compile(language, task.getCode());
             if (resultHandler.isSandboxError(compile.status())) {
                 throw new RetryableJudgeException("判题服务编译阶段异常");
@@ -280,7 +279,8 @@ public class JudgeTaskService {
                     List<JudgeResultHandler.CaseResult> judged = new java.util.ArrayList<>(batch.size());
                     for (int i = 0; i < results.size(); i++) {
                         JudgeResultHandler.CaseResult caseResult = resultHandler.judgeCase(
-                            results.get(i), batch.get(i).getOutput(), batchStart + i + 1);
+                            results.get(i), batch.get(i).getOutput(), batchStart + i + 1,
+                            timeLimitMs, memoryLimitMb);
                         if (caseResult.status() == JudgeStatus.SE) {
                             throw new RetryableJudgeException(caseResult.message());
                         }

@@ -51,6 +51,42 @@
         </el-row>
       </el-card>
 
+      <el-card v-if="testCases.length" class="block" shadow="never">
+        <template #header>
+          <div class="testcase-head">
+            <h3>测试点</h3>
+            <span>共 {{ testCases.length }} 个，点击展开查看输入与期望输出</span>
+          </div>
+        </template>
+        <el-collapse v-model="expandedTestCases">
+          <el-collapse-item v-for="(item, index) in testCases" :key="item.id ?? index" :name="index + 1">
+            <template #title>
+              <span class="testcase-title">测试点 #{{ index + 1 }}</span>
+              <span class="testcase-size">
+                输入 {{ (item.input || '').length }} 字符 · 输出 {{ (item.output || '').length }} 字符
+              </span>
+            </template>
+            <div v-if="expandedTestCases.includes(index + 1)" class="testcase-content">
+              <div>
+                <h4>输入</h4>
+                <pre class="sample testcase-data">{{ item.input || '（空）' }}</pre>
+              </div>
+              <div>
+                <h4>期望输出</h4>
+                <pre class="sample testcase-data">{{ item.output || '（空）' }}</pre>
+              </div>
+            </div>
+          </el-collapse-item>
+        </el-collapse>
+      </el-card>
+
+      <ReferenceAnswerPanel
+        ref="referenceAnswerPanel"
+        :problem-id="problem.id"
+        :problem-title="problem.title"
+        :preferred-language="language"
+      />
+
       <el-card v-if="problem.type === 'PROGRAMMING'" shadow="never">
         <template #header>
           <div class="editor-head">
@@ -72,21 +108,25 @@
         </div>
       </el-card>
       <el-alert v-else :closable="false" type="info" title="该题型暂不支持在线作答" />
+      <div v-if="latestSubmissionId" ref="inlineResultHost">
+        <InlineJudgeResult :submission-id="latestSubmissionId" />
+      </div>
     </template>
     <el-empty v-else-if="!loading" description="题目不存在" />
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { getProblem } from '../../api/problem'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { getProblem, listProblemTestCases } from '../../api/problem'
 import { submitJudge } from '../../api/judge'
+import InlineJudgeResult from '../../components/InlineJudgeResult.vue'
+import ReferenceAnswerPanel from '../../components/ReferenceAnswerPanel.vue'
 import { JUDGE_LANGUAGES, difficultyOf, typeLabel } from '../../utils/problem'
 import { useUserStore } from '../../stores/user'
 
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(true)
 const problem = ref(null)
@@ -97,6 +137,11 @@ const languages = JUDGE_LANGUAGES
 const CodeEditor = defineAsyncComponent(() => import('../../components/CodeEditor.vue'))
 const drafts = ref({})
 const activeLanguage = ref('cpp')
+const latestSubmissionId = ref(null)
+const inlineResultHost = ref(null)
+const referenceAnswerPanel = ref(null)
+const testCases = ref([])
+const expandedTestCases = ref([])
 let draftTimer = null
 let draftStorageKey = ''
 
@@ -105,7 +150,7 @@ const hasDraft = computed(() => {
   return Object.prototype.hasOwnProperty.call(drafts.value, language.value)
 })
 
-const draftHint = computed(() => (hasDraft.value ? '当前语言草稿已保存在本机' : '提交后进入后台判题，结果会自动刷新'))
+const draftHint = computed(() => (hasDraft.value ? '当前语言草稿已保存在本机' : '提交后会在本页显示判题结果，无需离开题目'))
 
 function templateFor(lang) {
   return problem.value?.templates?.find((item) => item.language === lang)?.code ?? ''
@@ -197,7 +242,10 @@ async function submit() {
       language: language.value,
       code: code.value,
     })
-    await router.push(`/submissions/${id}`)
+    latestSubmissionId.value = id
+    await referenceAnswerPanel.value?.refreshAccess()
+    await nextTick()
+    inlineResultHost.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   } finally {
     submitting.value = false
   }
@@ -205,7 +253,12 @@ async function submit() {
 
 onMounted(async () => {
   try {
-    problem.value = await getProblem(route.params.id)
+    const [detail, cases] = await Promise.all([
+      getProblem(route.params.id),
+      listProblemTestCases(route.params.id),
+    ])
+    problem.value = detail
+    testCases.value = Array.isArray(cases) ? cases : []
     draftStorageKey = `codeleap:drafts:${userStore.user?.id ?? 'anonymous'}:${problem.value.id}`
     loadDrafts()
     const supported = languages.find((item) =>
@@ -294,5 +347,32 @@ h4 {
 .hint {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+.testcase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.testcase-head h3 {
+  margin: 0;
+}
+.testcase-head span,
+.testcase-size {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.testcase-title {
+  display: inline-block;
+  min-width: 90px;
+  font-weight: 600;
+}
+.testcase-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.testcase-data {
+  max-height: 360px;
 }
 </style>

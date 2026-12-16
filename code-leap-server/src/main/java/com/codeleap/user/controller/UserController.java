@@ -17,13 +17,17 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/user")
@@ -82,6 +86,16 @@ public class UserController {
     @PutMapping("/profile")
     public ApiResponse<UserVO> updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
         return ApiResponse.ok(userService.updateProfile(req));
+    }
+
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<UserVO> uploadAvatar(@RequestPart("file") MultipartFile file) {
+        return ApiResponse.ok(userService.updateAvatar(file));
+    }
+
+    @DeleteMapping("/avatar")
+    public ApiResponse<UserVO> removeAvatar() {
+        return ApiResponse.ok(userService.removeAvatar());
     }
 
     @PutMapping("/password")

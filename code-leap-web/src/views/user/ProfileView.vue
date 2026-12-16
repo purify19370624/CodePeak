@@ -12,8 +12,25 @@
       <el-form-item label="邮箱" prop="email">
         <el-input v-model="form.email" />
       </el-form-item>
-      <el-form-item label="头像地址" prop="avatar">
-        <el-input v-model="form.avatar" placeholder="可填图片 URL" />
+      <el-form-item label="头像">
+        <div class="avatar-editor">
+          <el-avatar :size="88" :src="form.avatar">
+            {{ (form.nickname || store.user?.username || 'U').slice(0, 1).toUpperCase() }}
+          </el-avatar>
+          <div>
+            <div class="avatar-actions">
+              <el-upload
+                :show-file-list="false"
+                :http-request="uploadAvatarFile"
+                accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/avif"
+              >
+                <el-button type="primary" :loading="uploading">更换头像</el-button>
+              </el-upload>
+              <el-button v-if="form.avatar" :loading="removing" @click="removeAvatarImage">移除头像</el-button>
+            </div>
+            <div class="avatar-hint">支持 JPG、PNG、GIF、WebP、BMP、AVIF，最大 20MB</div>
+          </div>
+        </div>
       </el-form-item>
       <el-form-item label="性别">
         <el-radio-group v-model="form.gender">
@@ -52,7 +69,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { changePassword, updateProfile } from '../../api/user'
+import { changePassword, removeAvatar, updateProfile, uploadAvatar } from '../../api/user'
 import { useUserStore } from '../../stores/user'
 
 const store = useUserStore()
@@ -61,6 +78,8 @@ const formRef = ref()
 const pwdRef = ref()
 const saving = ref(false)
 const changing = ref(false)
+const uploading = ref(false)
+const removing = ref(false)
 
 const form = reactive({
   nickname: store.user?.nickname ?? '',
@@ -92,10 +111,47 @@ async function save() {
   if (!(await formRef.value.validate().catch(() => false))) return
   saving.value = true
   try {
-    store.user = await updateProfile(form)
+    store.updateUser(await updateProfile(form))
     ElMessage.success('已保存')
   } finally {
     saving.value = false
+  }
+}
+
+async function uploadAvatarFile({ file }) {
+  if (file.size > 20 * 1024 * 1024) {
+    ElMessage.warning('头像文件不能超过 20MB')
+    return
+  }
+  uploading.value = true
+  try {
+    const user = await uploadAvatar(file)
+    form.avatar = user.avatar
+    store.updateUser(user)
+    ElMessage.success('头像已更新')
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function removeAvatarImage() {
+  try {
+    await ElMessageBox.confirm('确定移除当前头像吗？', '移除头像', {
+      type: 'warning',
+      confirmButtonText: '移除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  removing.value = true
+  try {
+    const user = await removeAvatar()
+    form.avatar = ''
+    store.updateUser(user)
+    ElMessage.success('头像已移除')
+  } finally {
+    removing.value = false
   }
 }
 
@@ -105,7 +161,7 @@ async function changePwd() {
   try {
     await changePassword({ oldPassword: pwd.oldPassword, newPassword: pwd.newPassword })
     ElMessage.success('密码已修改，请重新登录')
-    store.logout()
+    await store.logout()
     router.push('/login')
   } finally {
     changing.value = false
@@ -124,6 +180,21 @@ async function changePwd() {
 }
 .hint {
   margin-left: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.avatar-hint {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }

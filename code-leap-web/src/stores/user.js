@@ -75,8 +75,12 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function fetchMe() {
-    user.value = await getMe()
-    localStorage.setItem(USER_KEY, JSON.stringify(user.value))
+    updateUser(await getMe())
+  }
+
+  function updateUser(data) {
+    user.value = data
+    localStorage.setItem(USER_KEY, JSON.stringify(data))
   }
 
   function clearSession() {
@@ -98,5 +102,5 @@ export const useUserStore = defineStore('user', () => {
   window.addEventListener('codeleap:session-refreshed', (event) => applySession(event.detail))
   if (token.value) scheduleRefresh(token.value)
 
-  return { token, user, isLogin, isAdmin, login, restoreSession, fetchMe, logout }
+  return { token, user, isLogin, isAdmin, login, restoreSession, fetchMe, updateUser, logout }
 })

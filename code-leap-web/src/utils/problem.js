@@ -31,6 +31,57 @@ export const JUDGE_LANGUAGES = [
   { value: 'javascript', label: 'JavaScript' },
 ]
 
+export const DEFAULT_CODE_TEMPLATES = {
+  cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    // 请在此编写代码
+    return 0;
+}`,
+  java: `import java.io.*;
+import java.util.*;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        Scanner in = new Scanner(System.in);
+        StringBuilder out = new StringBuilder();
+
+        // 请在此编写代码
+
+        System.out.print(out);
+    }
+}`,
+  python: `import sys
+
+
+def solve():
+    data = sys.stdin.read().split()
+    # 请在此编写代码
+
+
+if __name__ == "__main__":
+    solve()
+`,
+  rust: `use std::io::{self, Read};
+
+fn main() {
+    let mut input = String::new();
+    io::stdin().read_to_string(&mut input).expect("read input");
+
+    // 请在此编写代码
+}
+`,
+  javascript: `const fs = require('fs');
+const input = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
+
+// 请在此编写代码
+`,
+}
+
 export const languageLabel = (value) =>
   JUDGE_LANGUAGES.find((item) => item.value === value)?.label ?? value
 

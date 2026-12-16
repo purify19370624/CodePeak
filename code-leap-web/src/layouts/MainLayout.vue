@@ -16,7 +16,12 @@
       <el-header class="header">
         <span class="title">CodeLeap</span>
         <el-dropdown @command="onCommand">
-          <span class="user">{{ store.user?.nickname || store.user?.username }}</span>
+          <span class="user">
+            <el-avatar :size="28" :src="store.user?.avatar">
+              {{ (store.user?.nickname || store.user?.username || 'U').slice(0, 1).toUpperCase() }}
+            </el-avatar>
+            {{ store.user?.nickname || store.user?.username }}
+          </span>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="profile">个人中心</el-dropdown-item>
@@ -69,6 +74,9 @@ async function onCommand(command) {
   font-weight: 600;
 }
 .user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
   color: var(--el-color-primary);
 }

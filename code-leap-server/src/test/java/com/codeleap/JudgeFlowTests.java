@@ -128,6 +128,27 @@ class JudgeFlowTests {
     }
 
     @Test
+    void rejectsCorrectOutputWhenMeasuredResourcesExceedProblemLimits() throws Exception {
+        Problem problem = createProblem("资源限制复核");
+        jdbc.update("UPDATE problem SET time_limit_ms = 100, memory_limit_mb = 16 WHERE id = ?", problem.getId());
+        createTestCase(problem.getId());
+
+        judgeClient.reportResourceUse(101_000_000L, 3072L);
+        Long timeId = judgeService.submit(30L,
+            new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        JudgeVO timeResult = waitUntilFinished(30L, timeId);
+        assertEquals("TLE", timeResult.status());
+        assertTrue(timeResult.errorMessage().contains("100 ms"));
+
+        judgeClient.reportResourceUse(1_000_000L, 17L * 1024 * 1024);
+        Long memoryId = judgeService.submit(31L,
+            new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        JudgeVO memoryResult = waitUntilFinished(31L, memoryId);
+        assertEquals("MLE", memoryResult.status());
+        assertTrue(memoryResult.errorMessage().contains("16 MB"));
+    }
+
+    @Test
     void reclaimsExpiredLeaseFromDeadWorker() throws Exception {
         Problem problem = createProblem("过期租约测试");
         createTestCase(problem.getId());
@@ -245,6 +266,8 @@ class JudgeFlowTests {
     static class FlakyJudgeClient extends GoJudgeClient {
         private final AtomicInteger compileFailuresRemaining = new AtomicInteger();
         final AtomicInteger runBatchCalls = new AtomicInteger();
+        private volatile long reportedTimeNanos = 3_000_000L;
+        private volatile long reportedMemoryBytes = 3072L;
 
         FlakyJudgeClient() {
             super("");
@@ -253,10 +276,17 @@ class JudgeFlowTests {
         void reset() {
             compileFailuresRemaining.set(0);
             runBatchCalls.set(0);
+            reportedTimeNanos = 3_000_000L;
+            reportedMemoryBytes = 3072L;
         }
 
         void failCompileTimes(int times) {
             compileFailuresRemaining.set(times);
+        }
+
+        void reportResourceUse(long timeNanos, long memoryBytes) {
+            reportedTimeNanos = timeNanos;
+            reportedMemoryBytes = memoryBytes;
         }
 
         @Override
@@ -281,7 +311,7 @@ class JudgeFlowTests {
             runBatchCalls.incrementAndGet();
             List<Result> results = new ArrayList<>();
             for (RunSpec item : cases) {
-                results.add(new Result("Accepted", 0, 3_000_000L, 3072L, 3_000_000L,
+                results.add(new Result("Accepted", 0, reportedTimeNanos, reportedMemoryBytes, reportedTimeNanos,
                     Map.of("stdout", item.expectedOutput() + "\n", "stderr", ""), null));
             }
             return results;

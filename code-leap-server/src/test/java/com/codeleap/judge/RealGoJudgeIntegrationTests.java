@@ -50,11 +50,15 @@ class RealGoJudgeIntegrationTests {
             String fileId = language.artifactName() == null || compile.fileIds() == null
                 ? null : compile.fileIds().get(language.artifactName());
             try {
+                int timeLimitMs = language.effectiveTimeLimitMs(100);
+                int memoryLimitMb = language.effectiveMemoryLimitMb(16);
                 List<GoJudgeClient.Result> runs = client.runBatch(language, fileId, code,
                     List.of(new GoJudgeClient.RunSpec("1 2", "3"), new GoJudgeClient.RunSpec("4 5", "9")),
-                    language.effectiveTimeLimitMs(100), language.effectiveMemoryLimitMb(16));
-                JudgeResultHandler.CaseResult first = handler.judgeCase(runs.get(0), "3", 1);
-                JudgeResultHandler.CaseResult second = handler.judgeCase(runs.get(1), "9", 2);
+                    timeLimitMs, memoryLimitMb);
+                JudgeResultHandler.CaseResult first = handler.judgeCase(runs.get(0), "3", 1,
+                    timeLimitMs, memoryLimitMb);
+                JudgeResultHandler.CaseResult second = handler.judgeCase(runs.get(1), "9", 2,
+                    timeLimitMs, memoryLimitMb);
                 assertEquals(JudgeStatus.AC, first.status(), language.key() + "：" + first.message());
                 assertEquals(JudgeStatus.AC, second.status(), language.key() + "：" + second.message());
             } finally {
@@ -79,7 +83,7 @@ class RealGoJudgeIntegrationTests {
         try {
             GoJudgeClient.Result run = client.run(JudgeLanguage.CPP, fileId, code,
                 "", 500, 256, "3");
-            JudgeResultHandler.CaseResult result = handler.judgeCase(run, "3", 1);
+            JudgeResultHandler.CaseResult result = handler.judgeCase(run, "3", 1, 500, 256);
             assertEquals(JudgeStatus.OLE, result.status());
         } finally {
             client.deleteFile(fileId);

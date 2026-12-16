@@ -15,9 +15,6 @@ spring:
     init:
       mode: always
       schema-locations: classpath:schema.sql
-  flyway:
-    enabled: false
-
 jwt:
   secret: test-only-secret-0123456789abcdef0123456789
   expire: 1h

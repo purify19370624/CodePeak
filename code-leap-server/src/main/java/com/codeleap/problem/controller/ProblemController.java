@@ -6,6 +6,7 @@ import com.codeleap.common.ApiResponse;
 import com.codeleap.common.PageResult;
 import com.codeleap.problem.dto.ProblemDetailVO;
 import com.codeleap.problem.dto.ProblemListVO;
+import com.codeleap.problem.dto.TestCaseVO;
 import com.codeleap.problem.entity.KnowledgeTag;
 import com.codeleap.problem.service.ProblemService;
 
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 题库读接口，登录后的用户都能访问；隐藏用例只在 /admin 下。 */
+/** 题库读接口，登录后的用户都能访问。 */
 @RestController
 @RequestMapping("/problem")
 public class ProblemController {
@@ -44,5 +45,10 @@ public class ProblemController {
     @GetMapping("/{id}")
     public ApiResponse<ProblemDetailVO> detail(@PathVariable Long id) {
         return ApiResponse.ok(problemService.detail(id));
+    }
+
+    @GetMapping("/{id}/test-cases")
+    public ApiResponse<List<TestCaseVO>> testCases(@PathVariable Long id) {
+        return ApiResponse.ok(problemService.testCases(id));
     }
 }

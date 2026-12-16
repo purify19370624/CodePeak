@@ -5,6 +5,12 @@ export const login = (data) => http.post('/api/user/login', data, { skipAuthRefr
 export const logout = (config = {}) => http.post('/api/user/logout', null, config)
 export const getMe = () => http.get('/api/user/me')
 export const updateProfile = (data) => http.put('/api/user/profile', data)
+export const uploadAvatar = (file) => {
+  const data = new FormData()
+  data.append('file', file)
+  return http.post('/api/user/avatar', data, { timeout: 120000 })
+}
+export const removeAvatar = () => http.delete('/api/user/avatar')
 export const changePassword = (data) => http.put('/api/user/password', data)
 
 export const listUsers = (params) => http.get('/api/admin/users', { params })

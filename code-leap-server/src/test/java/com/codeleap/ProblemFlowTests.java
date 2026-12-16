@@ -52,6 +52,12 @@ class ProblemFlowTests {
         long greedyTag = createTag(admin, "贪心", null);
         long problemId = createProblem(admin, "两数之和", 2, dpTag);
 
+        mvc.perform(get("/admin/problems/" + problemId + "/answer")
+                .header("Authorization", "Bearer " + admin))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.content").value("参考思路：直接相加。\n参考代码：cin >> a >> b; cout << a + b;"))
+           .andExpect(jsonPath("$.data.solutions.cpp").value("return a + b;"));
+
         String user = registerAndLogin("probuser1", "probuser1");
         mvc.perform(get("/problem/list").header("Authorization", "Bearer " + user)
                 .param("keyword", "两数之和")
@@ -73,6 +79,7 @@ class ProblemFlowTests {
            .andExpect(jsonPath("$.data.spaceComplexity").value("O(1)"))
            .andExpect(jsonPath("$.data.tags[0].name").value("动态规划"))
            .andExpect(jsonPath("$.data.templates[0].language").value("cpp"))
+           .andExpect(jsonPath("$.data.templates.length()").value(5))
            .andExpect(jsonPath("$.data.testCases").doesNotExist());
 
         // 知识点字典对所有登录用户可读
@@ -111,6 +118,14 @@ class ProblemFlowTests {
            .andExpect(jsonPath("$.data.length()").value(2));
 
         // 改题：换知识点、改难度后旧筛选条件不再命中
+        mvc.perform(get("/problem/" + problemId + "/test-cases")
+                .header("Authorization", "Bearer " + user))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.length()").value(2))
+           .andExpect(jsonPath("$.data[0].input").value("1 2"))
+           .andExpect(jsonPath("$.data[1].input").value("7 8"))
+           .andExpect(jsonPath("$.data[1].output").value("15"));
+
         updateProblem(admin, problemId, "两数之和（改）", 3, greedyTag);
         mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
            .andExpect(jsonPath("$.data.title").value("两数之和（改）"))
@@ -144,6 +159,18 @@ class ProblemFlowTests {
         mvc.perform(post("/admin/problems").header("Authorization", "Bearer " + admin)
                 .contentType(APPLICATION_JSON).content("{\"difficulty\":1,\"type\":\"PROGRAMMING\"}"))
            .andExpect(status().isBadRequest());
+        Map<String, Object> noAnswer = problemBody("缺少答案", 1, tagId, "PROGRAMMING");
+        noAnswer.remove("referenceAnswer");
+        mvc.perform(post("/admin/problems").header("Authorization", "Bearer " + admin)
+                .contentType(APPLICATION_JSON).content(json(noAnswer)))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("参考答案不能为空")));
+        Map<String, Object> missingTemplates = problemBody("模板不完整", 1, tagId, "PROGRAMMING");
+        missingTemplates.put("templates", List.of(Map.of("language", "cpp", "code", "int main(){}")));
+        mvc.perform(post("/admin/problems").header("Authorization", "Bearer " + admin)
+                .contentType(APPLICATION_JSON).content(json(missingTemplates)))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("缺少：java、python、rust、javascript")));
         mvc.perform(post("/admin/problems").header("Authorization", "Bearer " + admin)
                 .contentType(APPLICATION_JSON).content(json(problemBody("标签不存在", 1, 999999L, "PROGRAMMING"))))
            .andExpect(status().isBadRequest())
@@ -213,7 +240,16 @@ class ProblemFlowTests {
         body.put("timeComplexity", "O(n)");
         body.put("spaceComplexity", "O(1)");
         body.put("tagIds", List.of(tagId));
-        body.put("templates", List.of(Map.of("language", "cpp", "code", "#include <iostream>")));
+        body.put("templates", List.of(
+            Map.of("language", "cpp", "code", "#include <iostream>"),
+            Map.of("language", "java", "code", "public class Main {}"),
+            Map.of("language", "python", "code", "# Python"),
+            Map.of("language", "rust", "code", "fn main() {}"),
+            Map.of("language", "javascript", "code", "// JavaScript")));
+        body.put("referenceAnswer", "参考思路：直接相加。\n参考代码：cin >> a >> b; cout << a + b;");
+        body.put("referenceSolutions", Map.of(
+            "cpp", "return a + b;", "java", "return a + b;", "python", "return a + b",
+            "rust", "a + b", "javascript", "return a + b;"));
         return body;
     }
 

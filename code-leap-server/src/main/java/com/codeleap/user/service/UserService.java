@@ -37,6 +37,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class UserService {
@@ -52,12 +53,13 @@ public class UserService {
     private final LoginRateLimiter loginRateLimiter;
     private final UserSessionService sessionService;
     private final AuthCacheService authCache;
+    private final AvatarStorageService avatarStorage;
     private final String dummyPasswordHash;
 
     public UserService(SysUserMapper userMapper, SysRoleMapper roleMapper, SysUserRoleMapper userRoleMapper,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        LoginRateLimiter loginRateLimiter, UserSessionService sessionService,
-                       AuthCacheService authCache) {
+                       AuthCacheService authCache, AvatarStorageService avatarStorage) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -66,6 +68,7 @@ public class UserService {
         this.loginRateLimiter = loginRateLimiter;
         this.sessionService = sessionService;
         this.authCache = authCache;
+        this.avatarStorage = avatarStorage;
         // 用户不存在时也执行一次 BCrypt，避免通过响应耗时判断账号是否存在。
         this.dummyPasswordHash = passwordEncoder.encode("codeleap-login-timing-placeholder");
     }
@@ -159,12 +162,41 @@ public class UserService {
             SysUser update = FlexUpdates.entity(SysUser.class, changes -> changes
                 .set(SysUser::getNickname, blankToNull(req.nickname()), true)
                 .set(SysUser::getEmail, blankToNull(req.email()), true)
-                .set(SysUser::getAvatar, blankToNull(req.avatar()), true)
                 .set(SysUser::getGender, req.gender() == null ? 0 : req.gender(), true));
             userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
         } catch (DuplicateKeyException e) {
             throw new BizException("邮箱已被占用");
         }
+        return UserVO.of(require(id), userRoleMapper.selectRoleCodes(id));
+    }
+
+    public UserVO updateAvatar(MultipartFile file) {
+        Long id = currentId();
+        SysUser user = require(id);
+        String oldAvatar = user.getAvatar();
+        AvatarStorageService.StoredAvatar stored = avatarStorage.store(id, file);
+        try {
+            SysUser update = FlexUpdates.entity(SysUser.class,
+                changes -> changes.set(SysUser::getAvatar, stored.url(), true));
+            int updated = userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
+            if (updated != 1) {
+                throw new BizException(HttpStatus.NOT_FOUND, "用户不存在");
+            }
+        } catch (RuntimeException e) {
+            avatarStorage.deleteObject(stored.objectKey());
+            throw e;
+        }
+        avatarStorage.deleteByUrl(oldAvatar);
+        return UserVO.of(require(id), userRoleMapper.selectRoleCodes(id));
+    }
+
+    public UserVO removeAvatar() {
+        Long id = currentId();
+        SysUser user = require(id);
+        SysUser update = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getAvatar, null, true));
+        userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
+        avatarStorage.deleteByUrl(user.getAvatar());
         return UserVO.of(require(id), userRoleMapper.selectRoleCodes(id));
     }
 

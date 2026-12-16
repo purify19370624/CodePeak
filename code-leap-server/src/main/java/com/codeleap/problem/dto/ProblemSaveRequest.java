@@ -1,6 +1,7 @@
 package com.codeleap.problem.dto;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -24,6 +25,8 @@ public record ProblemSaveRequest(
     List<Long> tagIds,
     List<@Valid TemplateItem> templates,
     @Min(value = 100, message = "时间限制至少 100ms") @Max(value = 10000, message = "时间限制最多 10000ms") Integer timeLimitMs,
-    @Min(value = 16, message = "内存限制至少 16MB") @Max(value = 1024, message = "内存限制最多 1024MB") Integer memoryLimitMb
+    @Min(value = 16, message = "内存限制至少 16MB") @Max(value = 1024, message = "内存限制最多 1024MB") Integer memoryLimitMb,
+    @NotBlank(message = "参考答案不能为空") @Size(max = 100000, message = "参考答案最长 100000 个字符") String referenceAnswer,
+    @NotNull(message = "五语言参考答案不能为空") Map<String, String> referenceSolutions
 ) {
 }

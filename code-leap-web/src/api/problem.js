@@ -3,6 +3,7 @@ import http from './http'
 export const listProblems = (params) => http.get('/api/problem/list', { params })
 export const getProblem = (id) => http.get(`/api/problem/${id}`)
 export const listTags = () => http.get('/api/problem/tags')
+export const listProblemTestCases = (problemId) => http.get(`/api/problem/${problemId}/test-cases`)
 
 export const createProblem = (data) => http.post('/api/admin/problems', data)
 export const updateProblem = (id, data) => http.put(`/api/admin/problems/${id}`, data)

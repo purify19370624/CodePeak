@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 /**
  * 所有异常统一成 {@link ApiResponse}：HTTP 状态码即业务码，前端只看 body。
@@ -34,10 +36,17 @@ public class GlobalExceptionHandler {
         ConstraintViolationException.class,
         HttpMessageNotReadableException.class,
         MissingServletRequestParameterException.class,
-        MethodArgumentTypeMismatchException.class
+        MethodArgumentTypeMismatchException.class,
+        MultipartException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception e) {
         return fail(HttpStatus.BAD_REQUEST, validationMessage(e));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+            .body(ApiResponse.fail(HttpStatus.PAYLOAD_TOO_LARGE.value(), "头像文件不能超过 20MB"));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

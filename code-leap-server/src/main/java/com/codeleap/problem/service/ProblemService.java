@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.codeleap.answer.service.AnswerService;
 import com.codeleap.common.BizException;
 import com.codeleap.common.FlexUpdates;
 import com.codeleap.common.PageResult;
@@ -48,6 +49,8 @@ public class ProblemService {
 
     /** 与前端 PROBLEM_TYPES 保持一致。 */
     private static final List<String> TYPES = List.of("PROGRAMMING", "CHOICE", "FILL");
+    private static final List<String> TEMPLATE_LANGUAGES =
+        List.of("cpp", "java", "python", "rust", "javascript");
     private static final int MAX_IMPORT_CASES = 200;
 
     private final ProblemMapper problemMapper;
@@ -55,17 +58,19 @@ public class ProblemService {
     private final ProblemTemplateMapper templateMapper;
     private final KnowledgeTagMapper tagMapper;
     private final ProblemTagMapper problemTagMapper;
+    private final AnswerService answerService;
     private final boolean fullTextEnabled;
 
     public ProblemService(ProblemMapper problemMapper, ProblemTestCaseMapper testCaseMapper,
                           ProblemTemplateMapper templateMapper, KnowledgeTagMapper tagMapper,
-                          ProblemTagMapper problemTagMapper,
+                          ProblemTagMapper problemTagMapper, AnswerService answerService,
                           @Value("${problem.search.fulltext-enabled:true}") boolean fullTextEnabled) {
         this.problemMapper = problemMapper;
         this.testCaseMapper = testCaseMapper;
         this.templateMapper = templateMapper;
         this.tagMapper = tagMapper;
         this.problemTagMapper = problemTagMapper;
+        this.answerService = answerService;
         this.fullTextEnabled = fullTextEnabled;
     }
 
@@ -112,7 +117,7 @@ public class ProblemService {
     @Transactional
     public Long create(ProblemSaveRequest req) {
         String type = requireType(req.type());
-        List<TemplateItem> templates = cleanTemplates(req.templates());
+        List<TemplateItem> templates = cleanTemplates(req.templates(), type);
         List<Long> tagIds = existingTagIds(req.tagIds());
         Problem problem = new Problem();
         fill(problem, req, type);
@@ -122,6 +127,7 @@ public class ProblemService {
         problemMapper.insertSelective(problem);
         replaceTags(problem.getId(), tagIds);
         replaceTemplates(problem.getId(), templates);
+        answerService.save(problem.getId(), req.referenceAnswer(), req.referenceSolutions());
         return problem.getId();
     }
 
@@ -129,13 +135,14 @@ public class ProblemService {
     public void update(Long id, ProblemSaveRequest req) {
         Problem problem = requireProblem(id);
         String type = requireType(req.type());
-        List<TemplateItem> templates = cleanTemplates(req.templates());
+        List<TemplateItem> templates = cleanTemplates(req.templates(), type);
         List<Long> tagIds = existingTagIds(req.tagIds());
         fill(problem, req, type);
         problem.setUpdateTime(LocalDateTime.now());
         problemMapper.update(problem, false);
         replaceTags(id, tagIds);
         replaceTemplates(id, templates);
+        answerService.save(id, req.referenceAnswer(), req.referenceSolutions());
     }
 
     /** 逻辑删除：题目从所有查询里消失，子表数据留着，后续提交记录还能引用。 */
@@ -334,8 +341,12 @@ public class ProblemService {
         }
     }
 
-    private static List<TemplateItem> cleanTemplates(List<TemplateItem> templates) {
+    private static List<TemplateItem> cleanTemplates(List<TemplateItem> templates, String type) {
         if (templates == null || templates.isEmpty()) {
+            if ("PROGRAMMING".equals(type)) {
+                throw new BizException("编程题必须为每种支持的语言提供代码模板，缺少："
+                    + String.join("、", TEMPLATE_LANGUAGES));
+            }
             return List.of();
         }
         List<TemplateItem> cleaned = new ArrayList<>();
@@ -345,10 +356,24 @@ public class ProblemService {
                 throw new BizException("代码模板语言不能为空");
             }
             String language = item.language().trim();
-            if (!seen.add(language.toLowerCase(Locale.ROOT))) {
+            String normalized = language.toLowerCase(Locale.ROOT);
+            if (!TEMPLATE_LANGUAGES.contains(normalized)) {
+                throw new BizException("不支持的代码模板语言：" + language);
+            }
+            if (!seen.add(normalized)) {
                 throw new BizException("代码模板语言重复：" + language);
             }
-            cleaned.add(new TemplateItem(language, item.code() == null ? "" : item.code()));
+            if ("PROGRAMMING".equals(type) && !StringUtils.hasText(item.code())) {
+                throw new BizException("代码模板不能为空：" + language);
+            }
+            cleaned.add(new TemplateItem(normalized, item.code() == null ? "" : item.code()));
+        }
+        if ("PROGRAMMING".equals(type)) {
+            List<String> missing = TEMPLATE_LANGUAGES.stream().filter(language -> !seen.contains(language)).toList();
+            if (!missing.isEmpty()) {
+                throw new BizException("编程题必须为每种支持的语言提供代码模板，缺少："
+                    + String.join("、", missing));
+            }
         }
         return cleaned;
     }

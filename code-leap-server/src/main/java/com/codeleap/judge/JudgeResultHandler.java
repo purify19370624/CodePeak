@@ -29,7 +29,8 @@ public class JudgeResultHandler {
         return truncate(detail);
     }
 
-    public CaseResult judgeCase(GoJudgeClient.Result result, String expected, int caseNo) {
+    public CaseResult judgeCase(GoJudgeClient.Result result, String expected, int caseNo,
+                                int timeLimitMs, int memoryLimitMb) {
         long cpuTime = result.time() == null ? 0 : result.time();
         long runTime = result.runTime() == null ? 0 : result.runTime();
         int timeMs = toInt(Math.max(cpuTime, runTime) / 1_000_000L);
@@ -45,6 +46,16 @@ public class JudgeResultHandler {
         String stdout = output(result.files(), "stdout");
         if (stdout.getBytes(StandardCharsets.UTF_8).length > GoJudgeClient.outputLimitFor(expected)) {
             return outputLimitExceeded(caseNo, timeMs, memoryKb);
+        }
+        // go-judge 通常会在沙箱内终止超限程序；业务层再校验一次，避免上游返回
+        // Accepted 时绕过题目的时间和内存限制。
+        if (exceedsTimeLimit(result, timeLimitMs)) {
+            return new CaseResult(JudgeStatus.TLE, timeMs, memoryKb,
+                "第 " + caseNo + " 个测试点运行时间超过限制（" + timeLimitMs + " ms）");
+        }
+        if (exceedsMemoryLimit(result, memoryLimitMb)) {
+            return new CaseResult(JudgeStatus.MLE, timeMs, memoryKb,
+                "第 " + caseNo + " 个测试点内存占用超过限制（" + memoryLimitMb + " MB）");
         }
         return switch (status) {
             case "Accepted" -> {
@@ -73,6 +84,17 @@ public class JudgeResultHandler {
     private static CaseResult outputLimitExceeded(int caseNo, int timeMs, int memoryKb) {
         return new CaseResult(JudgeStatus.OLE, timeMs, memoryKb,
             "第 " + caseNo + " 个测试点输出超过限制");
+    }
+
+    private static boolean exceedsTimeLimit(GoJudgeClient.Result result, int timeLimitMs) {
+        long cpuTime = result.time() == null ? 0 : result.time();
+        long runTime = result.runTime() == null ? 0 : result.runTime();
+        return Math.max(cpuTime, runTime) > Math.max(1, timeLimitMs) * 1_000_000L;
+    }
+
+    private static boolean exceedsMemoryLimit(GoJudgeClient.Result result, int memoryLimitMb) {
+        long memory = result.memory() == null ? 0 : result.memory();
+        return memory > Math.max(1, memoryLimitMb) * 1024L * 1024L;
     }
 
     /** 换行统一为 \n；去掉每行行尾空格和文件末尾空行。 */

@@ -16,7 +16,7 @@ class JudgeResultHandlerTests {
     void acceptsOutputWithTrailingSpacesBlankLinesAndCrlf() {
         GoJudgeClient.Result result = result("Accepted", 0, 3_000_000L, 2048L, Map.of("stdout", "3 4  \r\n\r\n"));
 
-        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3 4\n", 1);
+        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3 4\n", 1, 1000, 256);
 
         assertEquals(JudgeStatus.AC, caseResult.status());
         assertEquals(3, caseResult.timeMs());
@@ -27,7 +27,7 @@ class JudgeResultHandlerTests {
     void wrongAnswerDoesNotLeakOutput() {
         GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L, 1024L, Map.of("stdout", "5"));
 
-        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3", 2);
+        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3", 2, 1000, 256);
 
         assertEquals(JudgeStatus.WA, caseResult.status());
         assertFalse(caseResult.message().contains("5"));
@@ -36,12 +36,12 @@ class JudgeResultHandlerTests {
 
     @Test
     void mapsSandboxStatuses() {
-        assertEquals(JudgeStatus.TLE, handler.judgeCase(result("Time Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1).status());
-        assertEquals(JudgeStatus.MLE, handler.judgeCase(result("Memory Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1).status());
-        assertEquals(JudgeStatus.OLE, handler.judgeCase(result("Output Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1).status());
-        assertEquals(JudgeStatus.RE, handler.judgeCase(result("Signalled", 11, 0L, 0L, Map.of()), "1", 1).status());
-        assertEquals(JudgeStatus.RE, handler.judgeCase(result("Dangerous Syscall", null, 0L, 0L, Map.of()), "1", 1).status());
-        assertEquals(JudgeStatus.SE, handler.judgeCase(result("Internal Error", null, 0L, 0L, Map.of()), "1", 1).status());
+        assertEquals(JudgeStatus.TLE, handler.judgeCase(result("Time Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
+        assertEquals(JudgeStatus.MLE, handler.judgeCase(result("Memory Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
+        assertEquals(JudgeStatus.OLE, handler.judgeCase(result("Output Limit Exceeded", null, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
+        assertEquals(JudgeStatus.RE, handler.judgeCase(result("Signalled", 11, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
+        assertEquals(JudgeStatus.RE, handler.judgeCase(result("Dangerous Syscall", null, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
+        assertEquals(JudgeStatus.SE, handler.judgeCase(result("Internal Error", null, 0L, 0L, Map.of()), "1", 1, 1000, 256).status());
     }
 
     @Test
@@ -50,7 +50,7 @@ class JudgeResultHandlerTests {
         GoJudgeClient.Result result = result("Time Limit Exceeded", 9, 1_000_000L, 1024L,
             Map.of("stdout", "a".repeat(overLimit)));
 
-        JudgeResultHandler.CaseResult judged = handler.judgeCase(result, "3", 4);
+        JudgeResultHandler.CaseResult judged = handler.judgeCase(result, "3", 4, 1000, 256);
 
         assertEquals(JudgeStatus.OLE, judged.status());
         assertTrue(judged.message().contains("输出超过限制"));
@@ -61,7 +61,36 @@ class JudgeResultHandlerTests {
         GoJudgeClient.Result result = new GoJudgeClient.Result("Accepted", 0,
             1_000_000L, 1024L, 25_000_000L, Map.of("stdout", "3"), null);
 
-        assertEquals(25, handler.judgeCase(result, "3", 1).timeMs());
+        assertEquals(25, handler.judgeCase(result, "3", 1, 1000, 256).timeMs());
+    }
+
+    @Test
+    void correctOutputStillFailsWhenMeasuredTimeExceedsLimit() {
+        GoJudgeClient.Result result = result("Accepted", 0, 15_000_000L, 1024L, Map.of("stdout", "3"));
+
+        JudgeResultHandler.CaseResult judged = handler.judgeCase(result, "3", 2, 10, 256);
+
+        assertEquals(JudgeStatus.TLE, judged.status());
+        assertTrue(judged.message().contains("10 ms"));
+    }
+
+    @Test
+    void correctOutputStillFailsWhenMeasuredMemoryExceedsLimit() {
+        GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L,
+            2L * 1024 * 1024 + 1, Map.of("stdout", "3"));
+
+        JudgeResultHandler.CaseResult judged = handler.judgeCase(result, "3", 3, 1000, 2);
+
+        assertEquals(JudgeStatus.MLE, judged.status());
+        assertTrue(judged.message().contains("2 MB"));
+    }
+
+    @Test
+    void exactTimeAndMemoryLimitsRemainAccepted() {
+        GoJudgeClient.Result result = result("Accepted", 0, 10_000_000L,
+            2L * 1024 * 1024, Map.of("stdout", "3"));
+
+        assertEquals(JudgeStatus.AC, handler.judgeCase(result, "3", 1, 10, 2).status());
     }
 
     @Test

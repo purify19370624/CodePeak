@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
-/** 只开放这 4 个字段：用户名和密码走各自的接口，不能在这里改。 */
+/** 用户名和密码走各自的接口；头像只能通过专用上传接口修改。 */
 public record UpdateProfileRequest(
     @Size(max = 50, message = "昵称最长 50") String nickname,
     @Email(message = "邮箱格式不正确") @Size(max = 100, message = "邮箱最长 100") String email,

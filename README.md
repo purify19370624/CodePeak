@@ -2,7 +2,7 @@
 
 在线判题与代码学习平台。
 
-- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Flex、MySQL、Redis、Spring Security（JWT）、Flyway、Actuator
+- `code-leap-server`：Spring Boot 4.2 / Java 17，MyBatis-Flex、MySQL、Redis、Spring Security（JWT）、Actuator
 - `code-leap-web`：Vue 3、Vite、Element Plus（按需加载）、Pinia
 - `deploy`：前后端多阶段镜像、Compose、Nginx、go-judge 镜像说明
 
@@ -14,7 +14,7 @@
 - `spring.data.redis.*`
 - `judge.base-url`
 
-默认激活 `local` profile。数据库升级由 Flyway 自动完成，不再需要手工执行建表 SQL。
+默认激活 `local` profile。项目不使用自动数据库迁移，首次部署前由部署者手动执行 `deploy/sql/schema.sql` 建库建表。
 
 ```bash
 # 后端（首次会下载 Maven 依赖）
@@ -52,6 +52,9 @@ cd code-leap-web && npm install && npm run dev
 | `JUDGE_LEASE_SECONDS` | worker 任务租约时长（默认 180 秒） |
 | `JUDGE_CASE_BATCH_SIZE` | 单次请求提交给判题机的测试点数（默认 8） |
 | `PROBLEM_SEARCH_FULLTEXT_ENABLED` | 标题搜索是否使用 MySQL ngram 全文索引（默认开启） |
+| `ALIYUN_OSS_ENDPOINT` | 阿里云 OSS 地域节点，例如 `oss-cn-beijing.aliyuncs.com` |
+| `ALIYUN_OSS_BUCKET` | 头像 Bucket 名称 |
+| `ALIYUN_OSS_ACCESS_KEY_ID` / `ALIYUN_OSS_ACCESS_KEY_SECRET` | 有该 Bucket 读写权限的 AccessKey，必须通过环境变量或本地忽略配置提供 |
 
 `SPRING_PROFILES_ACTIVE=prod` 会启用 `application-prod.yml`，关闭 MyBatis SQL 参数输出，防止源代码、测试数据和密码哈希进入日志。
 
@@ -71,23 +74,23 @@ cd code-leap-web && npm install && npm run dev
 - 状态包括 `PENDING`、`JUDGING`、`AC`、`WA`、`TLE`、`MLE`、`OLE`、`RE`、`CE`、`SE`。
 - 题目限制会叠加语言倍率，并应用语言最低启动时间和内存兜底，避免极低限制把正常的 JVM、Node 启动误判为超时或内存超限。
 - 程序实际耗时超过限制即判为超时；输出窗口为期望输出两倍加 1KB，最低 64KB、最高 32MB。被 go-judge 截断的输出也会识别为 `OLE`。
-- Java 代码必须使用默认包，主类名固定为 `Main`。
+- 业务层会把语言倍率后的题目时间、内存限制传给判题机，并在收到结果后再次核验实测 CPU/墙钟时间与内存；即使输出正确或上游返回 `Accepted`，超限提交仍会被改判为 `TLE` 或 `MLE`。
+- 判题只接受完整程序：C++/Rust 需要入口函数，Java 使用默认包且主类名为 `Main`，Python/JavaScript 直接从标准输入读取测试数据并向标准输出写答案。后端不会拼接题目驱动或改写用户提交的源码。
 
 生产环境必须给 go-judge 配置 `-auth-token`，并在后端设置相同的 `JUDGE_AUTH_TOKEN`。同时应在安全组或主机防火墙中限制 5050 端口，只允许后端服务器访问，防止外部请求绕过平台限流并占满沙盒。就绪接口的 `components.judgeAuth` 会显示 `CONFIGURED` 或 `MISSING`。
 
 前端使用按需加载的 CodeMirror，提供行号、语法高亮和括号匹配；每道题按语言在浏览器保存草稿。结果页展示逐测试点结果，采用渐进退避轮询，页面切到后台时暂停，网络中断后会自动恢复，也可以手动刷新。
 
-## 数据库迁移
+## 数据库初始化
 
-Flyway 脚本位于 `code-leap-server/src/main/resources/db/migration`：
+应用启动不会自动执行任何 SQL，也不会创建或升级表结构。部署者需要自行在 MySQL 8 中执行：
 
-- `V1__baseline_schema.sql`：完整基础结构，对已有表使用 `IF NOT EXISTS`。
-- `V2__judge_schema.sql`：题目资源限制、判题表和租约字段；会先查询 `information_schema`，兼容手工执行过旧版 SQL 的数据库。
-- `V3__judge_case_results.sql`：逐测试点结果，不包含隐藏输入和期望输出。
-- `V4__problem_title_fulltext.sql`：题目标题的 MySQL ngram 全文索引。
-- `V5__user_sessions.sql`：可撤销的刷新会话和令牌哈希。
+```bash
+mysql -u root -p -e "CREATE DATABASE my_code_leap CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mysql -u root -p my_code_leap < deploy/sql/schema.sql
+```
 
-已有数据库首次启动时，如果不存在 `flyway_schema_history`，会先建立版本 0 基线，再安全执行上述脚本。升级前仍建议备份数据库。
+`deploy/sql/schema.sql` 只创建数据库、表、索引和基础用户角色，不包含预置题目、模板、测试点、答案或判题驱动。题库、测试点、示例代码和参考答案全部由管理员通过平台接口录入。
 
 后端测试使用 H2 和 `src/test/resources/schema.sql`，不依赖本机 MySQL、Redis 或真实判题机；前端提供 `npm test` 组件测试和 `npm run test:e2e` 浏览器测试。
 
@@ -108,6 +111,8 @@ Flyway 脚本位于 `code-leap-server/src/main/resources/db/migration`：
 
 题库接口与筛选参数保持原有约定；题目列表的标签采用批量查询，按标签筛选直接使用数据库分页和 `EXISTS`，不会先把全部题目 ID 加载到内存。标题搜索对至少两个字符的关键词使用 ngram 全文索引，短关键词自动回退到 `LIKE`。
 
+登录用户可通过 `GET /api/problem/{id}/test-cases` 查看题目的测试点输入和期望输出，题目详情页会按需展开这些内容。
+
 判题接口：
 
 | 方法 | 路径 | 权限 | 说明 |
@@ -117,6 +122,26 @@ Flyway 脚本位于 `code-leap-server/src/main/resources/db/migration`：
 | GET | `/api/judge/history` | 登录 | 当前用户的分页提交历史，支持 `pageNum`、`pageSize`、`problemId`；列表不含源代码 |
 
 提交详情只向提交者返回源代码，结果页可以展开查看并再次提交；用户可以从侧栏“提交记录”或题目详情进入历史列表。
+
+参考答案模块：
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/answer/{problemId}/access` | 登录 | 查询当前用户是否已提交过本题 |
+| GET | `/api/answer/{problemId}` | 登录 | 当前用户提交过本题后返回参考答案，否则返回 `403` |
+| GET | `/api/admin/problems/{problemId}/answer` | 管理员 | 编辑题目时读取现有参考答案 |
+| PUT | `/api/admin/problems/{problemId}/answer` | 管理员 | 单独更新参考答案 |
+
+题目详情和列表接口不包含参考答案。管理员新建或编辑题目时必须提交 `referenceAnswer` 思路说明以及包含五种语言的 `referenceSolutions`。解锁后的答案接口同时返回 `content`、`solutions`，前端使用宽屏答案弹窗按语言展示并支持复制代码。
+
+头像接口：
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/user/avatar` | 登录 | Multipart 字段 `file`，更换当前用户头像 |
+| DELETE | `/api/user/avatar` | 登录 | 移除当前头像并删除 OSS 对象 |
+
+头像单文件上限为 20MB，支持 JPEG、PNG、GIF、WebP、BMP、AVIF。服务端根据文件头识别真实格式并生成随机对象名，不接受 SVG。旧头像只会在新头像写入数据库成功后删除；公开配置中不保存 AccessKey。
 
 ## 健康检查与指标
 

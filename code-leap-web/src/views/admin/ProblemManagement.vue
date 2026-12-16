@@ -136,27 +136,38 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="参考答案" prop="referenceAnswer">
+          <el-input
+            v-model="form.referenceAnswer"
+            type="textarea"
+            :rows="5"
+            placeholder="填写解题思路、时间复杂度和空间复杂度"
+          />
+        </el-form-item>
+        <el-form-item label="五语言答案">
+          <div class="templates">
+            <el-tabs v-model="answerLanguage">
+              <el-tab-pane v-for="item in JUDGE_LANGUAGES" :key="item.value" :label="item.label" :name="item.value">
+                <el-input
+                  v-model="form.referenceSolutions[item.value]"
+                  type="textarea"
+                  :rows="12"
+                  :placeholder="`${item.label} 完整参考代码`"
+                />
+              </el-tab-pane>
+            </el-tabs>
+            <p class="hint">每种语言都必须提供可运行的完整参考方法代码。</p>
+          </div>
+        </el-form-item>
         <el-form-item label="代码模板">
           <div class="templates">
-            <div v-for="(item, index) in form.templates" :key="index" class="template">
+            <div v-for="item in form.templates" :key="item.language" class="template">
               <div class="template-head">
-                <el-select
-                  v-model="item.language"
-                  class="lang"
-                  filterable
-                  allow-create
-                  default-first-option
-                  placeholder="语言，如 cpp"
-                >
-                  <el-option v-for="lang in LANGUAGES" :key="lang" :label="languageLabel(lang)" :value="lang" />
-                </el-select>
-                <el-button link type="danger" @click="form.templates.splice(index, 1)">删除</el-button>
+                <strong>{{ languageLabel(item.language) }}</strong>
               </div>
-              <el-input v-model="item.code" type="textarea" :rows="4" placeholder="该语言的初始代码" />
+              <el-input v-model="item.code" type="textarea" :rows="5" placeholder="该语言的示例代码" />
             </div>
-            <el-button link type="primary" @click="form.templates.push({ language: '', code: '' })">
-              添加代码模板
-            </el-button>
+            <p class="hint">编程题必须为 C++、Java、Python、Rust 和 JavaScript 提供示例代码。</p>
           </div>
         </el-form-item>
       </el-form>
@@ -232,18 +243,19 @@ import {
   updateProblem,
   updateTestCase,
 } from '../../api/problem'
+import { getAdminAnswer } from '../../api/answer'
 import {
   DIFFICULTIES,
   PROBLEM_TYPES,
   COMPLEXITIES,
   JUDGE_LANGUAGES,
+  DEFAULT_CODE_TEMPLATES,
   difficultyOf,
   typeLabel,
   languageLabel,
 } from '../../utils/problem'
 
 const router = useRouter()
-const LANGUAGES = JUDGE_LANGUAGES.map((item) => item.value)
 
 const rows = ref([])
 const tags = ref([])
@@ -255,6 +267,7 @@ const loading = ref(false)
 
 const dialog = ref(false)
 const editingId = ref(null)
+const answerLanguage = ref('cpp')
 const saving = ref(false)
 const formRef = ref()
 const form = reactive(blankForm())
@@ -262,6 +275,7 @@ const rules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   difficulty: [{ required: true, message: '请选择难度', trigger: 'change' }],
   type: [{ required: true, message: '请选择题型', trigger: 'change' }],
+  referenceAnswer: [{ required: true, message: '请输入参考答案', trigger: 'blur' }],
 }
 
 const caseDialog = ref(false)
@@ -290,8 +304,24 @@ function blankForm() {
     timeLimitMs: 1000,
     memoryLimitMb: 256,
     tagIds: [],
-    templates: [],
+    templates: requiredTemplates(),
+    referenceAnswer: '',
+    referenceSolutions: blankReferenceSolutions(),
   }
+}
+
+function blankReferenceSolutions() {
+  return Object.fromEntries(JUDGE_LANGUAGES.map(({ value }) => [value, '']))
+}
+
+function requiredTemplates(existing = []) {
+  return JUDGE_LANGUAGES.map(({ value }) => {
+    const current = existing.find((item) => item.language === value)
+    return {
+      language: value,
+      code: current?.code || DEFAULT_CODE_TEMPLATES[value],
+    }
+  })
 }
 
 async function load() {
@@ -321,13 +351,17 @@ function changePage(page) {
 
 function openCreate() {
   editingId.value = null
+  answerLanguage.value = 'cpp'
   Object.assign(form, blankForm())
   dialog.value = true
   nextTick(() => formRef.value?.clearValidate())
 }
 
 async function openEdit(row) {
-  const detail = await getProblem(row.id)
+  const [detail, answer] = await Promise.all([
+    getProblem(row.id),
+    getAdminAnswer(row.id).catch(() => null),
+  ])
   editingId.value = detail.id
   Object.assign(form, {
     title: detail.title,
@@ -343,21 +377,31 @@ async function openEdit(row) {
     timeLimitMs: detail.timeLimitMs ?? 1000,
     memoryLimitMb: detail.memoryLimitMb ?? 256,
     tagIds: detail.tags.map((tag) => tag.id),
-    templates: detail.templates.map((item) => ({ language: item.language, code: item.code ?? '' })),
+    templates: requiredTemplates(detail.templates),
+    referenceAnswer: answer?.content ?? '',
+    referenceSolutions: Object.fromEntries(
+      JUDGE_LANGUAGES.map(({ value }) => [value, answer?.solutions?.[value] ?? '']),
+    ),
   })
+  answerLanguage.value = 'cpp'
   dialog.value = true
   nextTick(() => formRef.value?.clearValidate())
 }
 
 async function saveProblem() {
   if (!(await formRef.value.validate().catch(() => false))) return
-  if (form.templates.some((item) => !item.language.trim())) {
-    ElMessage.error('请填写代码模板的语言')
+  if (form.templates.some((item) => !item.code.trim())) {
+    ElMessage.error('请填写所有语言的示例代码')
+    return
+  }
+  if (JUDGE_LANGUAGES.some(({ value }) => !form.referenceSolutions[value]?.trim())) {
+    ElMessage.error('请填写所有语言的参考答案代码')
     return
   }
   const payload = {
     ...form,
     templates: form.templates.map((item) => ({ language: item.language.trim(), code: item.code })),
+    referenceSolutions: { ...form.referenceSolutions },
   }
   saving.value = true
   try {
