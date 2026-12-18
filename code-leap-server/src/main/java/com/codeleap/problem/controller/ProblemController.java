@@ -9,6 +9,7 @@ import com.codeleap.problem.dto.ProblemListVO;
 import com.codeleap.problem.dto.TestCaseVO;
 import com.codeleap.problem.entity.KnowledgeTag;
 import com.codeleap.problem.service.ProblemService;
+import com.codeleap.problem.version.ProblemVersionService;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProblemController {
 
     private final ProblemService problemService;
+    private final ProblemVersionService versionService;
 
-    public ProblemController(ProblemService problemService) {
+    public ProblemController(ProblemService problemService, ProblemVersionService versionService) {
         this.problemService = problemService;
+        this.versionService = versionService;
     }
 
     @GetMapping("/list")
@@ -34,7 +37,7 @@ public class ProblemController {
                                                  @RequestParam(required = false) Long tagId,
                                                  @RequestParam(required = false) String type,
                                                  @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(problemService.page(pageNum, pageSize, difficulty, tagId, type, keyword));
+        return ApiResponse.ok(versionService.page(pageNum, pageSize, difficulty, tagId, type, keyword));
     }
 
     @GetMapping("/tags")
@@ -44,11 +47,11 @@ public class ProblemController {
 
     @GetMapping("/{id}")
     public ApiResponse<ProblemDetailVO> detail(@PathVariable Long id) {
-        return ApiResponse.ok(problemService.detail(id));
+        return ApiResponse.ok(versionService.detail(id));
     }
 
     @GetMapping("/{id}/test-cases")
     public ApiResponse<List<TestCaseVO>> testCases(@PathVariable Long id) {
-        return ApiResponse.ok(problemService.testCases(id));
+        return ApiResponse.ok(versionService.testCases(id));
     }
 }

@@ -4,9 +4,11 @@ import java.time.Duration;
 
 import com.codeleap.common.ApiResponse;
 import com.codeleap.user.dto.ChangePasswordRequest;
+import com.codeleap.user.dto.EmailCodeRequest;
 import com.codeleap.user.dto.LoginRequest;
 import com.codeleap.user.dto.LoginResponse;
 import com.codeleap.user.dto.RegisterRequest;
+import com.codeleap.user.dto.ResetPasswordRequest;
 import com.codeleap.user.dto.UpdateProfileRequest;
 import com.codeleap.user.dto.UserVO;
 import com.codeleap.user.service.UserService;
@@ -50,6 +52,12 @@ public class UserController {
     @PostMapping("/register")
     public ApiResponse<UserVO> register(@Valid @RequestBody RegisterRequest req) {
         return ApiResponse.ok(userService.register(req));
+    }
+
+    @PostMapping("/email/code")
+    public ApiResponse<Void> sendEmailCode(@Valid @RequestBody EmailCodeRequest req) {
+        userService.sendEmailCode(req);
+        return ApiResponse.ok(null);
     }
 
     @PostMapping("/login")
@@ -101,6 +109,12 @@ public class UserController {
     @PutMapping("/password")
     public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
         userService.changePassword(req);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/password/reset")
+    public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        userService.resetPassword(req);
         return ApiResponse.ok(null);
     }
 

@@ -14,6 +14,9 @@ import com.codeleap.answer.mapper.ProblemAnswerMapper;
 import com.codeleap.answer.mapper.ProblemReferenceSolutionMapper;
 import com.codeleap.problem.entity.Problem;
 import com.codeleap.problem.mapper.ProblemMapper;
+import com.codeleap.support.ProblemVersionTestSupport;
+import com.codeleap.support.CapturingEmailSender;
+import com.codeleap.user.dto.EmailCodePurpose;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +46,8 @@ class AnswerFlowTests {
     ProblemAnswerMapper answerMapper;
     @Autowired
     ProblemReferenceSolutionMapper solutionMapper;
+    @Autowired
+    CapturingEmailSender emailSender;
 
     @Test
     void referenceAnswerUnlocksAfterOwnSubmissionOnly() throws Exception {
@@ -52,6 +57,7 @@ class AnswerFlowTests {
         answer.setReferenceAnswer("SECRET_REFERENCE_ANSWER");
         answerMapper.insertSelective(answer);
         addSolutions(problem.getId());
+        long versionId = ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
         String owner = registerAndLogin("answer_owner", "answer_owner");
         String other = registerAndLogin("answer_other", "answer_other");
@@ -62,11 +68,11 @@ class AnswerFlowTests {
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.unlocked").value(false))
-            .andExpect(jsonPath("$.data.submissionCount").value(0));
+            .andExpect(jsonPath("$.data.failedAttempts").value(0));
         mvc.perform(get("/answer/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.message").value("提交本题一次后才能查看参考答案"));
+            .andExpect(jsonPath("$.message").value("先完成两次未通过尝试（其中至少一次能够运行）或直接通过本题，再查看完整参考答案"));
 
         String detail = mvc.perform(get("/problem/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
@@ -74,18 +80,33 @@ class AnswerFlowTests {
             .andReturn().getResponse().getContentAsString();
         assertFalse(detail.contains("SECRET_REFERENCE_ANSWER"));
 
-        // 不论判题结果如何，提交记录一经创建就满足“提交过一次”的条件。
+        // 第一次有效失败只开放提示，完整答案仍需再尝试一次或直接通过。
         jdbc.update("""
             INSERT INTO judge_submission
-                (user_id, problem_id, language, code, status, time_used_ms, memory_used_kb, create_time)
-            VALUES (?, ?, 'cpp', 'int main(){}', 'WA', 0, 0, CURRENT_TIMESTAMP)
-            """, ownerId, problem.getId());
+                (user_id, problem_id, problem_version_id, language, code, status, time_used_ms, memory_used_kb, create_time)
+            VALUES (?, ?, ?, 'cpp', 'int main(){}', 'WA', 0, 0, CURRENT_TIMESTAMP)
+            """, ownerId, problem.getId(), versionId);
 
         mvc.perform(get("/answer/" + problem.getId() + "/access")
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.unlocked").value(false))
+            .andExpect(jsonPath("$.data.failedAttempts").value(1))
+            .andExpect(jsonPath("$.data.availableHintCount").value(1));
+        mvc.perform(get("/answer/" + problem.getId())
+                .header("Authorization", "Bearer " + owner))
+            .andExpect(status().isForbidden());
+
+        jdbc.update("""
+            INSERT INTO judge_submission
+                (user_id, problem_id, problem_version_id, language, code, status, time_used_ms, memory_used_kb, create_time)
+            VALUES (?, ?, ?, 'cpp', 'int main(){return 0;}', 'CE', 0, 0, CURRENT_TIMESTAMP)
+            """, ownerId, problem.getId(), versionId);
+        mvc.perform(get("/answer/" + problem.getId() + "/access")
+                .header("Authorization", "Bearer " + owner))
+            .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.unlocked").value(true))
-            .andExpect(jsonPath("$.data.submissionCount").value(1));
+            .andExpect(jsonPath("$.data.submissionCount").value(2));
         String body = mvc.perform(get("/answer/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
@@ -127,8 +148,14 @@ class AnswerFlowTests {
     }
 
     private String registerAndLogin(String username, String password) throws Exception {
+        String email = username + "@example.com";
+        mvc.perform(post("/user/email/code").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"purpose\":\"REGISTER\"}".formatted(email)))
+           .andExpect(status().isOk());
+        String code = emailSender.lastCode(email, EmailCodePurpose.REGISTER);
         mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
-                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)))
+                .content("{\"username\":\"%s\",\"password\":\"%s\",\"email\":\"%s\",\"code\":\"%s\"}"
+                    .formatted(username, password, email, code)))
             .andExpect(status().isOk());
         String response = mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
                 .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)))

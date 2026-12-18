@@ -35,51 +35,58 @@ export const DEFAULT_CODE_TEMPLATES = {
   cpp: `#include <bits/stdc++.h>
 using namespace std;
 
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
+class Solution {
+public:
+    long long solve(long long n) {
+        // TODO
+        return {};
+    }
+};`,
+  java: `import java.util.*;
 
-    // 请在此编写代码
-    return 0;
-}`,
-  java: `import java.io.*;
-import java.util.*;
-
-public class Main {
-    public static void main(String[] args) throws Exception {
-        Scanner in = new Scanner(System.in);
-        StringBuilder out = new StringBuilder();
-
-        // 请在此编写代码
-
-        System.out.print(out);
+class Solution {
+    public long solve(long n) {
+        // TODO
+        return 0L;
     }
 }`,
-  python: `import sys
+  python: `from typing import List
 
+class Solution:
+    def solve(self, n: int) -> int:
+        # TODO
+        pass`,
+  rust: `struct Solution;
 
-def solve():
-    data = sys.stdin.read().split()
-    # 请在此编写代码
-
-
-if __name__ == "__main__":
-    solve()
-`,
-  rust: `use std::io::{self, Read};
-
-fn main() {
-    let mut input = String::new();
-    io::stdin().read_to_string(&mut input).expect("read input");
-
-    // 请在此编写代码
+impl Solution {
+    pub fn solve(n: i64) -> i64 {
+        // TODO
+        todo!()
+    }
+}`,
+  javascript: `/**
+ * @param {number} n
+ * @return {number}
+ */
+var solve = function(n) {
+    // TODO
+};`,
 }
-`,
-  javascript: `const fs = require('fs');
-const input = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
 
-// 请在此编写代码
-`,
+const HARNESS_MARKERS = {
+  cpp: '/* __CODELEAP_HARNESS_START__ */',
+  java: '/* __CODELEAP_HARNESS_START__ */',
+  python: '# __CODELEAP_HARNESS_START__',
+  rust: '// __CODELEAP_HARNESS_START__',
+  javascript: '/* __CODELEAP_HARNESS_START__ */',
+}
+
+export function stripGeneratedHarness(code, language) {
+  if (typeof code !== 'string') return ''
+  const marker = HARNESS_MARKERS[language]
+  if (!marker) return code
+  const index = code.indexOf(marker)
+  return index >= 0 ? code.slice(0, index).trimEnd() : code
 }
 
 export const languageLabel = (value) =>

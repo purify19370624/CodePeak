@@ -26,14 +26,18 @@ import com.codeleap.problem.dto.TestCaseRequest;
 import com.codeleap.problem.dto.TestCaseVO;
 import com.codeleap.problem.entity.KnowledgeTag;
 import com.codeleap.problem.entity.Problem;
+import com.codeleap.problem.entity.ProblemHint;
 import com.codeleap.problem.entity.ProblemTag;
 import com.codeleap.problem.entity.ProblemTemplate;
 import com.codeleap.problem.entity.ProblemTestCase;
 import com.codeleap.problem.mapper.KnowledgeTagMapper;
+import com.codeleap.problem.mapper.ProblemHintMapper;
 import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTagMapper;
 import com.codeleap.problem.mapper.ProblemTemplateMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
+import com.codeleap.problem.version.ProblemVersion;
+import com.codeleap.problem.version.ProblemVersionMapper;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 
@@ -44,8 +48,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import tools.jackson.core.type.TypeReference;
+
 @Service
 public class ProblemService {
+
+    private static final TypeReference<List<KnowledgeTag>> TAG_LIST_TYPE = new TypeReference<>() { };
 
     /** 与前端 PROBLEM_TYPES 保持一致。 */
     private static final List<String> TYPES = List.of("PROGRAMMING", "CHOICE", "FILL");
@@ -58,19 +66,27 @@ public class ProblemService {
     private final ProblemTemplateMapper templateMapper;
     private final KnowledgeTagMapper tagMapper;
     private final ProblemTagMapper problemTagMapper;
+    private final ProblemHintMapper hintMapper;
+    private final ProblemVersionMapper versionMapper;
     private final AnswerService answerService;
+    private final ProblemCatalogCacheService catalogCache;
     private final boolean fullTextEnabled;
 
     public ProblemService(ProblemMapper problemMapper, ProblemTestCaseMapper testCaseMapper,
                           ProblemTemplateMapper templateMapper, KnowledgeTagMapper tagMapper,
-                          ProblemTagMapper problemTagMapper, AnswerService answerService,
+                          ProblemTagMapper problemTagMapper, ProblemHintMapper hintMapper,
+                          ProblemVersionMapper versionMapper, AnswerService answerService,
+                          ProblemCatalogCacheService catalogCache,
                           @Value("${problem.search.fulltext-enabled:true}") boolean fullTextEnabled) {
         this.problemMapper = problemMapper;
         this.testCaseMapper = testCaseMapper;
         this.templateMapper = templateMapper;
         this.tagMapper = tagMapper;
         this.problemTagMapper = problemTagMapper;
+        this.hintMapper = hintMapper;
+        this.versionMapper = versionMapper;
         this.answerService = answerService;
+        this.catalogCache = catalogCache;
         this.fullTextEnabled = fullTextEnabled;
     }
 
@@ -111,7 +127,10 @@ public class ProblemService {
             .map(TemplateVO::of)
             .toList();
         List<TagVO> tags = tagsByProblemIds(List.of(id)).getOrDefault(id, List.of());
-        return ProblemDetailVO.of(problem, tags, templates);
+        List<String> hints = hintMapper.selectListByQuery(QueryWrapper.create()
+                .eq(ProblemHint::getProblemId, id).orderBy(ProblemHint::getHintNo, true))
+            .stream().map(ProblemHint::getContent).toList();
+        return ProblemDetailVO.of(problem, tags, templates, hints);
     }
 
     @Transactional
@@ -127,6 +146,7 @@ public class ProblemService {
         problemMapper.insertSelective(problem);
         replaceTags(problem.getId(), tagIds);
         replaceTemplates(problem.getId(), templates);
+        replaceHints(problem.getId(), req.hints());
         answerService.save(problem.getId(), req.referenceAnswer(), req.referenceSolutions());
         return problem.getId();
     }
@@ -142,13 +162,21 @@ public class ProblemService {
         problemMapper.update(problem, false);
         replaceTags(id, tagIds);
         replaceTemplates(id, templates);
+        replaceHints(id, req.hints());
         answerService.save(id, req.referenceAnswer(), req.referenceSolutions());
     }
 
-    /** 逻辑删除：题目从所有查询里消失，子表数据留着，后续提交记录还能引用。 */
+    /** 逻辑删除工作副本并下架已发布版本；历史快照继续保留供提交记录追溯。 */
+    @Transactional
     public void delete(Long id) {
         requireProblem(id);
         problemMapper.deleteById(id);
+        ProblemVersion retire = FlexUpdates.entity(ProblemVersion.class, changes -> changes
+            .set(ProblemVersion::getStatus, ProblemVersion.RETIRED, true));
+        versionMapper.updateByQuery(retire, true, QueryWrapper.create()
+            .eq(ProblemVersion::getProblemId, id)
+            .eq(ProblemVersion::getStatus, ProblemVersion.PUBLISHED));
+        catalogCache.invalidateAfterCommit();
     }
 
     public List<TestCaseVO> testCases(Long problemId) {
@@ -192,7 +220,8 @@ public class ProblemService {
     }
 
     public List<KnowledgeTag> tags() {
-        return tagMapper.selectListByQuery(QueryWrapper.create().orderBy(KnowledgeTag::getId, true));
+        return catalogCache.getOrLoad("tags", "all", TAG_LIST_TYPE, () ->
+            tagMapper.selectListByQuery(QueryWrapper.create().orderBy(KnowledgeTag::getId, true)));
     }
 
     public Long createTag(TagSaveRequest req) {
@@ -209,6 +238,7 @@ public class ProblemService {
         } catch (DuplicateKeyException e) {
             throw new BizException("知识点已存在");
         }
+        catalogCache.invalidateAfterCommit();
         return tag.getId();
     }
 
@@ -225,6 +255,7 @@ public class ProblemService {
         } catch (DuplicateKeyException e) {
             throw new BizException("知识点已存在");
         }
+        catalogCache.invalidateAfterCommit();
     }
 
     @Transactional
@@ -232,6 +263,7 @@ public class ProblemService {
         requireTag(id);
         problemTagMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTag::getTagId, id));
         tagMapper.deleteById(id);
+        catalogCache.invalidateAfterCommit();
     }
 
     /** 批量导入文本：用例之间用单独一行 === 分隔，用例内输入和输出之间用单独一行 --- 分隔。 */
@@ -339,6 +371,26 @@ public class ProblemService {
             template.setUpdateTime(LocalDateTime.now());
             templateMapper.insertSelective(template);
         }
+    }
+
+    private void replaceHints(Long problemId, List<String> hints) {
+        hintMapper.deleteByQuery(QueryWrapper.create().eq(ProblemHint::getProblemId, problemId));
+        List<String> cleaned = cleanHints(hints);
+        for (int i = 0; i < cleaned.size(); i++) {
+            ProblemHint hint = new ProblemHint();
+            hint.setProblemId(problemId);
+            hint.setHintNo(i + 1);
+            hint.setContent(cleaned.get(i));
+            hint.setUpdateTime(LocalDateTime.now());
+            hintMapper.insertSelective(hint);
+        }
+    }
+
+    private static List<String> cleanHints(List<String> hints) {
+        if (hints == null) {
+            return List.of();
+        }
+        return hints.stream().filter(StringUtils::hasText).map(String::trim).toList();
     }
 
     private static List<TemplateItem> cleanTemplates(List<TemplateItem> templates, String type) {

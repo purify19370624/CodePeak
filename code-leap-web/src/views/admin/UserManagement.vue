@@ -37,7 +37,7 @@
       :total="total"
       :page-size="pageSize"
       :current-page="pageNum"
-      @current-change="(p) => { pageNum = p; load() }"
+      @current-change="changePage"
     />
 
     <el-dialog v-model="dialog" title="分配角色" width="360px">
@@ -57,6 +57,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { assignRoles, listRoles, listUsers, setUserStatus } from '../../api/user'
+import { useScrollPreserver } from '../../utils/scroll'
 
 const rows = ref([])
 const roles = ref([])
@@ -69,6 +70,7 @@ const saving = ref(false)
 const dialog = ref(false)
 const selected = ref([])
 const editing = ref(null)
+const { preserveScroll } = useScrollPreserver()
 
 async function load() {
   loading.value = true
@@ -84,6 +86,11 @@ async function load() {
 function search() {
   pageNum.value = 1
   load()
+}
+
+async function changePage(page) {
+  pageNum.value = page
+  await preserveScroll(load)
 }
 
 async function toggle(row, enabled) {

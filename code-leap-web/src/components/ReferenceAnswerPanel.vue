@@ -4,9 +4,9 @@
       <div class="module-head">
         <div>
           <h3>参考答案</h3>
-          <span class="subtitle">提交一次后解锁，可按当前编程语言查看完整思路和代码</span>
+          <span class="subtitle">满足条件后可查看完整答案</span>
         </div>
-        <el-tag v-if="access.unlocked" type="success">已解锁</el-tag>
+        <el-tag v-if="access.unlocked" type="success">完整答案已解锁</el-tag>
         <el-tag v-else type="info">未解锁</el-tag>
       </div>
     </template>
@@ -16,15 +16,15 @@
     <div v-else-if="!access.unlocked" class="locked">
       <div class="lock-mark">锁</div>
       <div>
-        <strong>提交一次后解锁</strong>
-        <p>提交本题任意一份代码后，即可查看思路说明和五种语言的完整参考答案。</p>
+        <strong>先把提示用起来</strong>
+        <p>两次有效未通过且至少一次运行成功，或通过本题后开放答案。</p>
       </div>
     </div>
 
     <div v-else class="unlocked">
       <div>
-        <strong>答案学习区已开放</strong>
-        <p>你已提交本题 {{ access.submissionCount }} 次。答案提供宽屏阅读、语言切换和一键复制。</p>
+        <strong>参考答案已开放</strong>
+        <p>已完成 {{ access.failedAttempts }} 次有效未通过尝试。</p>
       </div>
       <el-button type="primary" :loading="answerLoading" @click="openAnswer">查看参考答案</el-button>
     </div>
@@ -41,9 +41,9 @@
         <div class="dialog-title">
           <div>
             <span class="eyebrow">参考答案</span>
-            <h2>{{ problemTitle || '答案学习区' }}</h2>
+            <h2>{{ problemTitle || '参考答案' }}</h2>
           </div>
-          <el-tag type="success" effect="plain">已通过提交解锁</el-tag>
+          <el-tag type="success" effect="plain">已解锁</el-tag>
         </div>
       </template>
 
@@ -66,7 +66,7 @@
             v-else
             class="code-missing"
             :image-size="72"
-            description="该语言参考答案尚未配置，请联系管理员补充"
+            description="该语言暂无参考答案"
           />
         </section>
       </div>
@@ -83,6 +83,8 @@ const props = defineProps({
   problemId: { type: [Number, String], required: true },
   problemTitle: { type: String, default: '' },
   preferredLanguage: { type: String, default: 'cpp' },
+  learning: { type: Object, default: null },
+  autoLoad: { type: Boolean, default: true },
 })
 
 const loading = ref(false)
@@ -92,10 +94,15 @@ const error = ref('')
 const dialogVisible = ref(false)
 const selectedLanguage = ref('cpp')
 const languages = JUDGE_LANGUAGES
-const access = reactive({ unlocked: false, submissionCount: 0 })
+const localAccess = reactive({ unlocked: false, submissionCount: 0, failedAttempts: 0 })
 let accessRequest = 0
 
 const currentCode = computed(() => answer.value?.solutions?.[selectedLanguage.value] || '')
+const access = computed(() => props.learning ? {
+  unlocked: Boolean(props.learning.referenceUnlocked),
+  submissionCount: props.learning.totalAttempts ?? 0,
+  failedAttempts: props.learning.failedAttempts ?? 0,
+} : localAccess)
 
 async function loadAccess(resetAnswer = true) {
   const currentRequest = ++accessRequest
@@ -105,12 +112,14 @@ async function loadAccess(resetAnswer = true) {
   try {
     const result = await getAnswerAccess(props.problemId)
     if (currentRequest !== accessRequest) return
-    access.unlocked = Boolean(result.unlocked)
-    access.submissionCount = result.submissionCount ?? 0
+    localAccess.unlocked = Boolean(result.unlocked)
+    localAccess.submissionCount = result.submissionCount ?? 0
+    localAccess.failedAttempts = result.failedAttempts ?? 0
   } catch (e) {
     if (currentRequest !== accessRequest) return
-    access.unlocked = false
-    access.submissionCount = 0
+    localAccess.unlocked = false
+    localAccess.submissionCount = 0
+    localAccess.failedAttempts = 0
     error.value = e?.message || '参考答案状态加载失败'
   } finally {
     if (currentRequest === accessRequest) loading.value = false
@@ -118,6 +127,7 @@ async function loadAccess(resetAnswer = true) {
 }
 
 async function refreshAccess() {
+  if (!props.autoLoad) return
   await loadAccess(false)
 }
 
@@ -144,14 +154,27 @@ async function copyCode() {
   }
 }
 
-watch(() => props.problemId, () => loadAccess(true), { immediate: true })
+watch(() => props.problemId, () => {
+  answer.value = null
+  if (props.autoLoad) loadAccess(false)
+}, { immediate: true })
 
 defineExpose({ refreshAccess })
 </script>
 
 <style scoped>
 .answer-module {
-  margin-bottom: 16px;
+  margin-bottom: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.answer-module :deep(.el-card__header) {
+  padding: 17px 18px;
+  border-bottom-color: var(--cl-border);
+  background: #fbfcfd;
+}
+.answer-module :deep(.el-card__body) {
+  padding: 18px;
 }
 .module-head,
 .unlocked,
@@ -180,10 +203,11 @@ h3 {
   align-items: center;
   gap: 14px;
   padding: 16px;
-  background: var(--el-fill-color-lighter);
-  border: 1px dashed var(--el-border-color);
-  border-radius: 6px;
+  background: #f7f8fa;
+  border: 1px dashed var(--cl-border-strong);
+  border-radius: 7px;
 }
+.locked strong { display: block; margin-bottom: 3px; color: #343c47; font-size: 13px; }
 .locked p {
   margin: 5px 0 0;
   color: var(--el-text-color-secondary);
@@ -220,8 +244,8 @@ h3 {
 }
 .explanation {
   padding: 18px 20px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
+  background: #fafbfc;
+  border: 1px solid var(--cl-border);
   border-radius: 8px;
 }
 .section-label {

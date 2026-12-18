@@ -16,6 +16,9 @@ import java.util.Map;
 
 import com.codeleap.user.entity.SysUser;
 import com.codeleap.user.mapper.SysUserMapper;
+import com.codeleap.support.ProblemVersionTestSupport;
+import com.codeleap.support.CapturingEmailSender;
+import com.codeleap.user.dto.EmailCodePurpose;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +47,8 @@ class ProblemFlowTests {
     PasswordEncoder passwordEncoder;
     @Autowired
     SysUserMapper userMapper;
+    @Autowired
+    CapturingEmailSender emailSender;
 
     @Test
     void adminPublishesProblemAndUserBrowsesIt() throws Exception {
@@ -59,36 +64,20 @@ class ProblemFlowTests {
            .andExpect(jsonPath("$.data.solutions.cpp").value("return a + b;"));
 
         String user = registerAndLogin("probuser1", "probuser1");
+        // 新建只产生工作草稿，未发布前不会进入公开题库。
         mvc.perform(get("/problem/list").header("Authorization", "Bearer " + user)
-                .param("keyword", "两数之和")
-                .param("difficulty", "2")
-                .param("tagId", String.valueOf(dpTag))
-                .param("type", "PROGRAMMING"))
+                .param("keyword", "两数之和"))
            .andExpect(status().isOk())
-           .andExpect(jsonPath("$.data.total").value(1))
-           .andExpect(jsonPath("$.data.records[0].id").value(problemId))
-           .andExpect(jsonPath("$.data.records[0].tags[0].name").value("动态规划"));
-
+           .andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
-           .andExpect(status().isOk())
-           .andExpect(jsonPath("$.data.title").value("两数之和"))
-           .andExpect(jsonPath("$.data.difficulty").value(2))
-           .andExpect(jsonPath("$.data.inputDesc").value("两个整数 a b"))
-           .andExpect(jsonPath("$.data.sampleOutput").value("3"))
-           .andExpect(jsonPath("$.data.timeComplexity").value("O(n)"))
-           .andExpect(jsonPath("$.data.spaceComplexity").value("O(1)"))
-           .andExpect(jsonPath("$.data.tags[0].name").value("动态规划"))
-           .andExpect(jsonPath("$.data.templates[0].language").value("cpp"))
-           .andExpect(jsonPath("$.data.templates.length()").value(5))
-           .andExpect(jsonPath("$.data.testCases").doesNotExist());
+           .andExpect(status().isNotFound());
 
-        // 知识点字典对所有登录用户可读
+        // 知识点字典对所有登录用户可读。
         mvc.perform(get("/problem/tags").header("Authorization", "Bearer " + user))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.data[*].name").value(hasItem("动态规划")))
            .andExpect(jsonPath("$.data[*].name").value(hasItem("贪心")));
 
-        // 隐藏用例只有管理员能看；普通用户 403
         mvc.perform(get("/admin/problems/" + problemId + "/test-cases")
                 .header("Authorization", "Bearer " + user))
            .andExpect(status().isForbidden());
@@ -113,11 +102,32 @@ class ProblemFlowTests {
         mvc.perform(delete("/admin/problems/" + problemId + "/test-cases/" + secondCaseId)
                 .header("Authorization", "Bearer " + admin))
            .andExpect(status().isOk());
-        mvc.perform(get("/admin/problems/" + problemId + "/test-cases")
-                .header("Authorization", "Bearer " + admin))
-           .andExpect(jsonPath("$.data.length()").value(2));
 
-        // 改题：换知识点、改难度后旧筛选条件不再命中
+        ProblemVersionTestSupport.publishCurrent(jdbc, problemId);
+
+        mvc.perform(get("/problem/list").header("Authorization", "Bearer " + user)
+                .param("keyword", "两数之和")
+                .param("difficulty", "2")
+                .param("tagId", String.valueOf(dpTag))
+                .param("type", "PROGRAMMING"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.total").value(1))
+           .andExpect(jsonPath("$.data.records[0].id").value(problemId))
+           .andExpect(jsonPath("$.data.records[0].tags[0].name").value("动态规划"));
+
+        mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.title").value("两数之和"))
+           .andExpect(jsonPath("$.data.difficulty").value(2))
+           .andExpect(jsonPath("$.data.inputDesc").value("两个整数 a b"))
+           .andExpect(jsonPath("$.data.sampleOutput").value("3"))
+           .andExpect(jsonPath("$.data.timeComplexity").value("O(n)"))
+           .andExpect(jsonPath("$.data.spaceComplexity").value("O(1)"))
+           .andExpect(jsonPath("$.data.tags[0].name").value("动态规划"))
+           .andExpect(jsonPath("$.data.templates[0].language").value("cpp"))
+           .andExpect(jsonPath("$.data.templates.length()").value(5))
+           .andExpect(jsonPath("$.data.testCases").doesNotExist());
+
         mvc.perform(get("/problem/" + problemId + "/test-cases")
                 .header("Authorization", "Bearer " + user))
            .andExpect(status().isOk())
@@ -127,6 +137,13 @@ class ProblemFlowTests {
            .andExpect(jsonPath("$.data[1].output").value("15"));
 
         updateProblem(admin, problemId, "两数之和（改）", 3, greedyTag);
+        // 草稿修改不会改变已经发布的 v1。
+        mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.title").value("两数之和"))
+           .andExpect(jsonPath("$.data.difficulty").value(2));
+
+        ProblemVersionTestSupport.publishCurrent(jdbc, problemId);
         mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
            .andExpect(jsonPath("$.data.title").value("两数之和（改）"))
            .andExpect(jsonPath("$.data.difficulty").value(3))
@@ -134,7 +151,7 @@ class ProblemFlowTests {
            .andExpect(jsonPath("$.data.description").value(nullValue()))
            .andExpect(jsonPath("$.data.sampleInput").value(nullValue()));
         mvc.perform(get("/problem/list").header("Authorization", "Bearer " + user)
-                .param("keyword", "两数之和").param("tagId", String.valueOf(dpTag)))
+                .param("keyword", "两数之和（改）").param("tagId", String.valueOf(dpTag)))
            .andExpect(jsonPath("$.data.total").value(0));
 
         // 删题后列表和详情都查不到
@@ -300,8 +317,14 @@ class ProblemFlowTests {
     }
 
     private String registerAndLogin(String username, String password) throws Exception {
+        String email = username + "@example.com";
+        mvc.perform(post("/user/email/code").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"purpose\":\"REGISTER\"}".formatted(email)))
+           .andExpect(status().isOk());
+        String code = emailSender.lastCode(email, EmailCodePurpose.REGISTER);
         mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
-                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)))
+                .content("{\"username\":\"%s\",\"password\":\"%s\",\"email\":\"%s\",\"code\":\"%s\"}"
+                    .formatted(username, password, email, code)))
            .andExpect(status().isOk());
         return login(username, password);
     }

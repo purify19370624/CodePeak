@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.codeleap.common.BizException;
@@ -14,9 +15,12 @@ import com.codeleap.security.JwtService;
 import com.codeleap.security.AuthCacheService;
 import com.codeleap.user.dto.AssignRolesRequest;
 import com.codeleap.user.dto.ChangePasswordRequest;
+import com.codeleap.user.dto.EmailCodePurpose;
+import com.codeleap.user.dto.EmailCodeRequest;
 import com.codeleap.user.dto.LoginRequest;
 import com.codeleap.user.dto.LoginResponse;
 import com.codeleap.user.dto.RegisterRequest;
+import com.codeleap.user.dto.ResetPasswordRequest;
 import com.codeleap.user.dto.UpdateProfileRequest;
 import com.codeleap.user.dto.UserVO;
 import com.codeleap.user.entity.SysRole;
@@ -54,12 +58,14 @@ public class UserService {
     private final UserSessionService sessionService;
     private final AuthCacheService authCache;
     private final AvatarStorageService avatarStorage;
+    private final EmailVerificationService emailVerification;
     private final String dummyPasswordHash;
 
     public UserService(SysUserMapper userMapper, SysRoleMapper roleMapper, SysUserRoleMapper userRoleMapper,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        LoginRateLimiter loginRateLimiter, UserSessionService sessionService,
-                       AuthCacheService authCache, AvatarStorageService avatarStorage) {
+                       AuthCacheService authCache, AvatarStorageService avatarStorage,
+                       EmailVerificationService emailVerification) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -69,6 +75,7 @@ public class UserService {
         this.sessionService = sessionService;
         this.authCache = authCache;
         this.avatarStorage = avatarStorage;
+        this.emailVerification = emailVerification;
         // 用户不存在时也执行一次 BCrypt，避免通过响应耗时判断账号是否存在。
         this.dummyPasswordHash = passwordEncoder.encode("codeleap-login-timing-placeholder");
     }
@@ -76,14 +83,19 @@ public class UserService {
     @Transactional
     public UserVO register(RegisterRequest req) {
         String username = req.username().trim();
+        String email = emailVerification.normalizeEmail(req.email());
         if (userMapper.selectCountByQuery(QueryWrapper.create().eq(SysUser::getUsername, username)) > 0) {
             throw new BizException("用户名已存在");
         }
+        if (findByEmail(email) != null) {
+            throw new BizException("该邮箱已注册");
+        }
+        emailVerification.verifyAndConsume(email, EmailCodePurpose.REGISTER, req.code());
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(req.password()));
         user.setNickname(StringUtils.hasText(req.nickname()) ? req.nickname().trim() : username);
-        user.setEmail(blankToNull(req.email()));
+        user.setEmail(email);
         user.setGender(0);
         user.setStatus(0);
         try {
@@ -100,21 +112,87 @@ public class UserService {
         return UserVO.of(userMapper.selectOneById(user.getId()), List.of(ROLE_USER));
     }
 
+    public void sendEmailCode(EmailCodeRequest req) {
+        String email = emailVerification.normalizeEmail(req.email());
+        SysUser user = findByEmail(email);
+        if (req.purpose() == EmailCodePurpose.REGISTER) {
+            if (user != null) {
+                throw new BizException("该邮箱已注册");
+            }
+        } else if (user == null || !user.isEnabled()) {
+            // 登录和重置密码不暴露邮箱是否存在；不存在或已禁用时不发送邮件。
+            return;
+        }
+        emailVerification.sendCode(email, req.purpose());
+    }
+
     public LoginSession login(LoginRequest req, String clientIp, String userAgent) {
-        String username = req.username().trim();
-        loginRateLimiter.assertAllowed(username, clientIp);
-        SysUser user = userMapper.selectOneByQuery(QueryWrapper.create().eq(SysUser::getUsername, username));
-        String storedHash = user == null ? dummyPasswordHash : user.getPassword();
-        boolean passwordMatches = passwordEncoder.matches(req.password(), storedHash);
-        // 用户不存在和密码错误给同一句，避免枚举账号
-        if (user == null || !passwordMatches) {
-            loginRateLimiter.recordFailure(username, clientIp);
-            throw new BizException(HttpStatus.UNAUTHORIZED, "用户名或密码错误");
+        boolean emailCodeLogin = StringUtils.hasText(req.email()) || StringUtils.hasText(req.code());
+        SysUser user;
+        String limiterIdentity;
+        if (emailCodeLogin) {
+            if (!StringUtils.hasText(req.email()) || !StringUtils.hasText(req.code())) {
+                throw new BizException("请输入邮箱和验证码");
+            }
+            String email = emailVerification.normalizeEmail(req.email());
+            limiterIdentity = email;
+            loginRateLimiter.assertAllowed(limiterIdentity, clientIp);
+            try {
+                emailVerification.verifyAndConsume(email, EmailCodePurpose.LOGIN, req.code());
+            } catch (BizException e) {
+                loginRateLimiter.recordFailure(limiterIdentity, clientIp);
+                throw new BizException(HttpStatus.UNAUTHORIZED, "邮箱或验证码错误");
+            }
+            user = findByEmail(email);
+            if (user == null) {
+                loginRateLimiter.recordFailure(limiterIdentity, clientIp);
+                throw new BizException(HttpStatus.UNAUTHORIZED, "邮箱或验证码错误");
+            }
+        } else {
+            if (!StringUtils.hasText(req.username()) || !StringUtils.hasText(req.password())) {
+                throw new BizException("请输入用户名和密码，或使用邮箱验证码登录");
+            }
+            String account = req.username().trim();
+            limiterIdentity = account.toLowerCase(Locale.ROOT);
+            loginRateLimiter.assertAllowed(limiterIdentity, clientIp);
+            user = findLoginAccount(account);
+            String storedHash = user == null ? dummyPasswordHash : user.getPassword();
+            boolean passwordMatches = passwordEncoder.matches(req.password(), storedHash);
+            // 用户不存在和密码错误给同一句，避免枚举账号
+            if (user == null || !passwordMatches) {
+                loginRateLimiter.recordFailure(limiterIdentity, clientIp);
+                throw new BizException(HttpStatus.UNAUTHORIZED, "账号或密码错误");
+            }
         }
         if (!user.isEnabled()) {
             throw new BizException(HttpStatus.FORBIDDEN, "账号已被禁用");
         }
-        loginRateLimiter.reset(username, clientIp);
+        loginRateLimiter.reset(limiterIdentity, clientIp);
+        return createLoginSession(user, clientIp, userAgent);
+    }
+
+    /** 通过邮箱验证码重置密码，并撤销该账号的全部登录会话。 */
+    @Transactional
+    public void resetPassword(ResetPasswordRequest req) {
+        String email = emailVerification.normalizeEmail(req.email());
+        emailVerification.verifyAndConsume(email, EmailCodePurpose.RESET_PASSWORD, req.code());
+        SysUser user = findByEmail(email);
+        if (user == null) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "验证码无效或已过期");
+        }
+        if (!user.isEnabled()) {
+            throw new BizException(HttpStatus.FORBIDDEN, "账号已被禁用");
+        }
+        if (passwordEncoder.matches(req.newPassword(), user.getPassword())) {
+            throw new BizException("新密码不能与原密码相同");
+        }
+        SysUser update = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getPassword, passwordEncoder.encode(req.newPassword()), true));
+        userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, user.getId()));
+        sessionService.revokeAllForUser(user.getId());
+    }
+
+    private LoginSession createLoginSession(SysUser user, String clientIp, String userAgent) {
         LocalDateTime now = LocalDateTime.now();
         SysUser loginUpdate = FlexUpdates.entity(SysUser.class,
             changes -> changes.set(SysUser::getLastLoginTime, now, true));
@@ -276,6 +354,22 @@ public class UserService {
 
     public List<SysRole> roles() {
         return roleMapper.selectListByQuery(QueryWrapper.create().orderBy(SysRole::getId, true));
+    }
+
+    private SysUser findLoginAccount(String account) {
+        SysUser user = userMapper.selectOneByQuery(QueryWrapper.create().eq(SysUser::getUsername, account));
+        if (user != null || !account.contains("@")) {
+            return user;
+        }
+        try {
+            return findByEmail(emailVerification.normalizeEmail(account));
+        } catch (BizException ignored) {
+            return null;
+        }
+    }
+
+    private SysUser findByEmail(String email) {
+        return userMapper.selectOneByQuery(QueryWrapper.create().eq(SysUser::getEmail, email));
     }
 
     private SysUser require(Long id) {

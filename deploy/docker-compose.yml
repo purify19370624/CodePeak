@@ -49,6 +49,14 @@ services:
       AUTH_REFRESH_EXPIRE: ${AUTH_REFRESH_EXPIRE:-30d}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       AUTH_CACHE_TTL: ${AUTH_CACHE_TTL:-10m}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      EMAIL_CODE_TTL: ${EMAIL_CODE_TTL:-10m}
+      EMAIL_CODE_RESEND_COOLDOWN: ${EMAIL_CODE_RESEND_COOLDOWN:-60s}
+      EMAIL_CODE_MAX_ATTEMPTS: ${EMAIL_CODE_MAX_ATTEMPTS:-5}
+      EMAIL_CODE_REDIS_ENABLED: ${EMAIL_CODE_REDIS_ENABLED:-true}
       ALIYUN_OSS_ENDPOINT: ${ALIYUN_OSS_ENDPOINT:-}
       ALIYUN_OSS_BUCKET: ${ALIYUN_OSS_BUCKET:-}
       ALIYUN_OSS_ACCESS_KEY_ID: ${ALIYUN_OSS_ACCESS_KEY_ID:-}
@@ -57,16 +65,62 @@ services:
       LOGIN_MAX_FAILED_PER_IP: ${LOGIN_MAX_FAILED_PER_IP:-30}
       LOGIN_FAILURE_WINDOW_SECONDS: ${LOGIN_FAILURE_WINDOW_SECONDS:-900}
       JUDGE_URL: ${JUDGE_URL:-http://47.94.207.87:5050}
-      JUDGE_AUTH_TOKEN: ${JUDGE_AUTH_TOKEN:-}
+      JUDGE_AUTH_TOKEN: ${JUDGE_AUTH_TOKEN:?JUDGE_AUTH_TOKEN must be set}
+      JUDGE_WORKER_ENABLED: "false"
+      JUDGE_ADMISSION_REDIS_ENABLED: ${JUDGE_ADMISSION_REDIS_ENABLED:-true}
       JUDGE_PARALLELISM: ${JUDGE_PARALLELISM:-2}
       JUDGE_MAX_SUBMISSIONS_PER_MINUTE: ${JUDGE_MAX_SUBMISSIONS_PER_MINUTE:-10}
       JUDGE_MAX_ACTIVE_PER_USER: ${JUDGE_MAX_ACTIVE_PER_USER:-3}
       JUDGE_MAX_QUEUE_SIZE: ${JUDGE_MAX_QUEUE_SIZE:-200}
       JUDGE_CASE_BATCH_SIZE: ${JUDGE_CASE_BATCH_SIZE:-8}
+      JUDGE_RESULT_CACHE_REDIS_ENABLED: ${JUDGE_RESULT_CACHE_REDIS_ENABLED:-true}
+      JUDGE_RESULT_CACHE_TTL: ${JUDGE_RESULT_CACHE_TTL:-30m}
+      JUDGE_EVENTS_REDIS_ENABLED: ${JUDGE_EVENTS_REDIS_ENABLED:-true}
+      PROBLEM_CACHE_REDIS_ENABLED: ${PROBLEM_CACHE_REDIS_ENABLED:-true}
+      PROBLEM_CACHE_TTL: ${PROBLEM_CACHE_TTL:-10m}
+      LEARNING_DASHBOARD_CACHE_ENABLED: ${LEARNING_DASHBOARD_CACHE_ENABLED:-true}
+      LEARNING_DASHBOARD_CACHE_TTL: ${LEARNING_DASHBOARD_CACHE_TTL:-45s}
     expose:
       - "8080"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  judge-worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: code-leap-server:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-code_leap}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: codeleap
+      DB_PASSWORD: ${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD must be set}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JUDGE_URL: ${JUDGE_URL:-http://47.94.207.87:5050}
+      JUDGE_AUTH_TOKEN: ${JUDGE_AUTH_TOKEN:?JUDGE_AUTH_TOKEN must be set}
+      JUDGE_WORKER_ENABLED: "true"
+      JUDGE_WORKER_CONCURRENCY: ${JUDGE_WORKER_CONCURRENCY:-2}
+      JUDGE_ADMISSION_REDIS_ENABLED: ${JUDGE_ADMISSION_REDIS_ENABLED:-true}
+      JUDGE_RESULT_CACHE_REDIS_ENABLED: ${JUDGE_RESULT_CACHE_REDIS_ENABLED:-true}
+      JUDGE_EVENTS_REDIS_ENABLED: ${JUDGE_EVENTS_REDIS_ENABLED:-true}
+    expose:
+      - "8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/health/live"]
       interval: 15s
       timeout: 5s
       retries: 5

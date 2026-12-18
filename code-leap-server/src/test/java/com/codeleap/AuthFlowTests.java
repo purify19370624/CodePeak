@@ -10,7 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.entity.SysUser;
+import com.codeleap.user.dto.EmailCodePurpose;
+import com.codeleap.support.CapturingEmailSender;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +41,13 @@ class AuthFlowTests {
     PasswordEncoder passwordEncoder;
     @Autowired
     SysUserMapper userMapper;
+    @Autowired
+    CapturingEmailSender emailSender;
+
+    @BeforeEach
+    void clearCapturedEmail() {
+        emailSender.clear();
+    }
 
     @Test
     void registerLoginChangePasswordInvalidatesOldToken() throws Exception {
@@ -85,8 +95,10 @@ class AuthFlowTests {
     @Test
     void duplicateRegistrationAndBadCredentialsAreRejected() throws Exception {
         register("bob", "bob12345");
+        String duplicateCode = sendCode("bob-duplicate@example.com", EmailCodePurpose.REGISTER);
         mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
-                .content("{\"username\":\"bob\",\"password\":\"bob12345\"}"))
+                .content("{\"username\":\"bob\",\"password\":\"bob12345\",\"email\":\"bob-duplicate@example.com\",\"code\":\"%s\"}"
+                    .formatted(duplicateCode)))
            .andExpect(status().isBadRequest())
            .andExpect(jsonPath("$.message").value("用户名已存在"));
         mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
@@ -94,8 +106,51 @@ class AuthFlowTests {
            .andExpect(status().isUnauthorized());
         // 密码太短 → 参数校验 400
         mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
-                .content("{\"username\":\"carol\",\"password\":\"123\"}"))
+                .content("{\"username\":\"carol\",\"password\":\"123\",\"email\":\"carol@example.com\",\"code\":\"123456\"}"))
            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registrationRequiresEmailCodeAndEmailCanLoginWithPasswordOrCode() throws Exception {
+        mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
+                .content("{\"username\":\"emailuser\",\"password\":\"email123\",\"email\":\"emailuser@example.com\"}"))
+           .andExpect(status().isBadRequest());
+
+        register("emailuser", "email123");
+        String passwordToken = om.readTree(mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
+                .content("{\"username\":\"emailuser@example.com\",\"password\":\"email123\"}"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).path("data").path("token").asText();
+        mvc.perform(get("/user/me").header("Authorization", "Bearer " + passwordToken))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.email").value("emailuser@example.com"));
+
+        String code = sendCode("emailuser@example.com", EmailCodePurpose.LOGIN);
+        String codeLoginBody = "{\"email\":\"emailuser@example.com\",\"code\":\"%s\"}".formatted(code);
+        mvc.perform(post("/user/login").contentType(APPLICATION_JSON).content(codeLoginBody))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.token").isNotEmpty());
+        mvc.perform(post("/user/login").contentType(APPLICATION_JSON).content(codeLoginBody))
+           .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void emailCodeCanResetPasswordAndRevokesExistingSessions() throws Exception {
+        register("resetuser", "reset123");
+        String oldToken = login("resetuser", "reset123");
+        String code = sendCode("resetuser@example.com", EmailCodePurpose.RESET_PASSWORD);
+
+        mvc.perform(post("/user/password/reset").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"resetuser@example.com\",\"code\":\"%s\",\"newPassword\":\"reset456\"}"
+                    .formatted(code)))
+           .andExpect(status().isOk());
+
+        mvc.perform(get("/user/me").header("Authorization", "Bearer " + oldToken))
+           .andExpect(status().isUnauthorized());
+        mvc.perform(post("/user/login").contentType(APPLICATION_JSON)
+                .content("{\"username\":\"resetuser\",\"password\":\"reset123\"}"))
+           .andExpect(status().isUnauthorized());
+        login("resetuser", "reset456");
     }
 
     @Test
@@ -199,12 +254,22 @@ class AuthFlowTests {
     }
 
     private long register(String username, String password) throws Exception {
+        String email = username + "@example.com";
+        String code = sendCode(email, EmailCodePurpose.REGISTER);
         String body = mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
-                .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password)))
+                .content("{\"username\":\"%s\",\"password\":\"%s\",\"email\":\"%s\",\"code\":\"%s\"}"
+                    .formatted(username, password, email, code)))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.data.password").doesNotExist())
            .andReturn().getResponse().getContentAsString();
         return om.readTree(body).path("data").path("id").asLong();
+    }
+
+    private String sendCode(String email, EmailCodePurpose purpose) throws Exception {
+        mvc.perform(post("/user/email/code").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"purpose\":\"%s\"}".formatted(email, purpose.name())))
+           .andExpect(status().isOk());
+        return emailSender.lastCode(email, purpose);
     }
 
     private String login(String username, String password) throws Exception {

@@ -33,7 +33,7 @@
       <el-card shadow="never" class="block">
         <el-descriptions :column="2" border>
           <el-descriptions-item label="题目">
-            <router-link :to="`/problems/${judge.problemId}`">#{{ judge.problemId }}</router-link>
+            <router-link :to="`/problems/${judge.problemId}`">查看原题</router-link>
           </el-descriptions-item>
           <el-descriptions-item label="语言">{{ languageLabel(judge.language) }}</el-descriptions-item>
           <el-descriptions-item label="运行时间">{{ judge.timeUsedMs ?? 0 }} ms</el-descriptions-item>
@@ -80,7 +80,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getJudge, submitJudge } from '../../api/judge'
+import { getJudge, submitJudge, waitForJudge } from '../../api/judge'
 import { formatJudgeTime, isJudgeRunning, judgeStatusOf } from '../../utils/judge'
 import { languageLabel } from '../../utils/problem'
 
@@ -105,7 +105,25 @@ function clearTimer() {
 function schedule(delay) {
   clearTimer()
   if (!alive || document.hidden) return
-  timer = setTimeout(() => load(false), delay)
+  timer = setTimeout(async () => {
+    if (!alive || document.hidden) return
+    const currentRequest = ++requestNo
+    try {
+      const value = await waitForJudge(route.params.id, { silent: true })
+      if (!alive || currentRequest !== requestNo) return
+      if (!value) {
+        schedule(0)
+        return
+      }
+      judge.value = value
+      pollError.value = ''
+      if (isJudgeRunning(value.status)) schedule(1000)
+    } catch (error) {
+      if (!alive || currentRequest !== requestNo) return
+      retryDelay = Math.min(retryDelay * 2, 15000)
+      schedule(retryDelay)
+    }
+  }, delay)
 }
 
 function isRetryable(error) {

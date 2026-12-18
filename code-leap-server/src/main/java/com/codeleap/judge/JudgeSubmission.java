@@ -17,6 +17,7 @@ public class JudgeSubmission {
     private Long id;
     private Long userId;
     private Long problemId;
+    private Long problemVersionId;
     private String language;
     private String code;
     private String status;
@@ -30,4 +31,5 @@ public class JudgeSubmission {
     private LocalDateTime leaseUntil;
     private Integer attemptCount;
     private LocalDateTime nextAttemptAt;
+    private String admissionTicket;
 }

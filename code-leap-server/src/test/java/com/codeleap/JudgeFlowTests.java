@@ -16,17 +16,20 @@ import com.codeleap.common.BizException;
 import com.codeleap.judge.GoJudgeClient;
 import com.codeleap.judge.JudgeLanguage;
 import com.codeleap.judge.JudgeService;
+import com.codeleap.judge.JudgeDiagnosisSchema;
 import com.codeleap.judge.JudgeSubmission;
 import com.codeleap.judge.JudgeSubmissionMapper;
 import com.codeleap.judge.JudgeSubmitRequest;
 import com.codeleap.judge.JudgeSubmissionSummaryVO;
 import com.codeleap.judge.JudgeTaskService;
 import com.codeleap.judge.JudgeVO;
+import com.codeleap.learning.LearningService;
 import com.codeleap.problem.entity.Problem;
 import com.codeleap.problem.entity.ProblemTestCase;
 import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
 import com.codeleap.common.PageResult;
+import com.codeleap.support.ProblemVersionTestSupport;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +59,10 @@ class JudgeFlowTests {
     FlakyJudgeClient judgeClient;
     @Autowired
     JudgeSubmissionMapper submissionMapper;
+    @Autowired
+    LearningService learningService;
+    @Autowired
+    JudgeDiagnosisSchema diagnosisSchema;
 
     @BeforeEach
     void cleanSubmissions() {
@@ -67,6 +74,7 @@ class JudgeFlowTests {
     void submitReturnsIdAndWorkerFinishesAsAccepted() throws Exception {
         Problem problem = createProblem("A + B 判题测试");
         createTestCase(problem.getId());
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
         Long id = judgeService.submit(1L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
 
@@ -82,8 +90,11 @@ class JudgeFlowTests {
         assertEquals(3, vo.memoryUsedKb());
         assertEquals(1, vo.cases().size());
         assertEquals("AC", vo.cases().get(0).status());
+        assertEquals("SOLVED", jdbc.queryForObject(
+            "SELECT diagnosis_category FROM judge_submission WHERE id = ?", String.class, id));
         assertThrows(BizException.class, () -> judgeService.get(2L, id));
     }
+
 
     @Test
     void batchesTestCasesAndPersistsEveryCaseResult() throws Exception {
@@ -91,6 +102,7 @@ class JudgeFlowTests {
         for (int i = 0; i < 10; i++) {
             createTestCase(problem.getId(), i + " " + (i + 1), String.valueOf(i * 2 + 1));
         }
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
         Long id = judgeService.submit(6L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
 
@@ -102,9 +114,55 @@ class JudgeFlowTests {
     }
 
     @Test
+    void completesJudgingWhenDiagnosisMigrationHasNotRunYet() throws Exception {
+        jdbc.execute("ALTER TABLE judge_submission DROP COLUMN diagnosis_category");
+        jdbc.execute("ALTER TABLE judge_submission DROP COLUMN diagnosis_case_no");
+        diagnosisSchema.invalidate();
+        try {
+            Problem problem = createProblem("未迁移诊断列时的判题");
+            createTestCase(problem.getId());
+            long versionId = ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
+
+            Long id = judgeService.submit(9L,
+                new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+            JudgeVO vo = waitUntilFinished(9L, id);
+
+            assertEquals("AC", vo.status());
+            jdbc.update("""
+                INSERT INTO judge_submission
+                    (user_id, problem_id, problem_version_id, language, code, status, create_time)
+                VALUES (?, ?, ?, 'cpp', 'int main(){}', 'WA', ?)
+                """, 10L, problem.getId(), versionId, LocalDateTime.now());
+            var diagnoses = learningService.diagnosisPage(10L, 1, 10, null, null, null);
+            assertEquals(1, diagnoses.total());
+            assertEquals("WRONG_ANSWER", diagnoses.records().get(0).diagnosis().category());
+        } finally {
+            jdbc.execute("ALTER TABLE judge_submission ADD COLUMN diagnosis_category VARCHAR(32)");
+            jdbc.execute("ALTER TABLE judge_submission ADD COLUMN diagnosis_case_no INT");
+            diagnosisSchema.invalidate();
+        }
+    }
+
+    @Test
+    void newSubmissionStaysBoundToPublishedSnapshotAfterDraftChanges() throws Exception {
+        Problem problem = createProblem("发布快照隔离判题");
+        createTestCase(problem.getId(), "1 2", "3");
+        long versionId = ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
+        createTestCase(problem.getId(), "9 9", "18");
+
+        Long id = judgeService.submit(5L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        JudgeVO vo = waitUntilFinished(5L, id);
+
+        assertEquals("AC", vo.status());
+        assertEquals(1, vo.cases().size());
+        assertEquals(versionId, submissionMapper.selectOneById(id).getProblemVersionId());
+    }
+
+    @Test
     void retriesAfterJudgeServiceError() throws Exception {
         Problem problem = createProblem("判题重试测试");
         createTestCase(problem.getId());
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
         judgeClient.failCompileTimes(1);
 
         Long id = judgeService.submit(7L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
@@ -118,6 +176,7 @@ class JudgeFlowTests {
     void stopsAfterMaximumAttempts() throws Exception {
         Problem problem = createProblem("判题重试上限测试");
         createTestCase(problem.getId());
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
         judgeClient.failCompileTimes(10);
 
         Long id = judgeService.submit(9L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
@@ -132,6 +191,7 @@ class JudgeFlowTests {
         Problem problem = createProblem("资源限制复核");
         jdbc.update("UPDATE problem SET time_limit_ms = 100, memory_limit_mb = 16 WHERE id = ?", problem.getId());
         createTestCase(problem.getId());
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
         judgeClient.reportResourceUse(101_000_000L, 3072L);
         Long timeId = judgeService.submit(30L,

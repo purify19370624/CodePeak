@@ -75,23 +75,55 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .code-editor {
+  height: 100%;
+  min-height: 280px;
   overflow: hidden;
-  border: 1px solid var(--el-border-color);
-  border-radius: 6px;
+  border: 1px solid var(--cl-border);
+  border-radius: 7px;
+  background: #fff;
 }
 .code-editor:focus-within {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 0 1px var(--el-color-primary-light-5);
+  border-color: #c7ccd3;
 }
 .code-editor :deep(.cm-editor) {
-  height: 440px;
+  height: 100%;
+  color: #27303c;
+  background: #fff;
   font-size: 13px;
 }
 .code-editor :deep(.cm-editor.cm-focused) {
   outline: none;
 }
 .code-editor :deep(.cm-scroller) {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  line-height: 1.55;
+  font-family: var(--cl-font-mono);
+  line-height: 1.65;
+}
+.code-editor :deep(.cm-content) {
+  padding: 10px 0;
+  caret-color: var(--cl-accent);
+}
+.code-editor :deep(.cm-line) {
+  padding: 0 10px 0 7px;
+}
+.code-editor :deep(.cm-gutters) {
+  min-width: 46px;
+  border-right: 1px solid #edf0f3;
+  color: #9aa3af;
+  background: #fafbfc;
+}
+.code-editor :deep(.cm-lineNumbers .cm-gutterElement) {
+  padding: 0 11px 0 7px;
+  font-size: 11px;
+}
+.code-editor :deep(.cm-activeLine) {
+  background: #f9fafb;
+}
+.code-editor :deep(.cm-activeLineGutter) {
+  color: #566171;
+  background: #f1f3f5;
+}
+.code-editor :deep(.cm-selectionBackground),
+.code-editor :deep(.cm-focused .cm-selectionBackground) {
+  background: #ffe1c4 !important;
 }
 </style>

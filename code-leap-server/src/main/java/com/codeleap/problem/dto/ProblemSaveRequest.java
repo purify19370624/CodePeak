@@ -27,6 +27,7 @@ public record ProblemSaveRequest(
     @Min(value = 100, message = "时间限制至少 100ms") @Max(value = 10000, message = "时间限制最多 10000ms") Integer timeLimitMs,
     @Min(value = 16, message = "内存限制至少 16MB") @Max(value = 1024, message = "内存限制最多 1024MB") Integer memoryLimitMb,
     @NotBlank(message = "参考答案不能为空") @Size(max = 100000, message = "参考答案最长 100000 个字符") String referenceAnswer,
-    @NotNull(message = "五语言参考答案不能为空") Map<String, String> referenceSolutions
+    @NotNull(message = "五语言参考答案不能为空") Map<String, String> referenceSolutions,
+    @Size(max = 5, message = "渐进提示最多 5 条") List<@Size(max = 500, message = "单条提示最长 500 个字符") String> hints
 ) {
 }

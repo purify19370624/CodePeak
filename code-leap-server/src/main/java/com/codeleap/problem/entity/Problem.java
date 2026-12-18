@@ -30,6 +30,7 @@ public class Problem {
     private Integer memoryLimitMb;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    private Long publishedVersionId;
     @Column(isLogicDelete = true)
     private Integer deleted;
 }

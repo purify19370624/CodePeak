@@ -29,7 +29,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private static final String[] PUBLIC = {
-        "/health", "/health/**", "/user/login", "/user/refresh", "/user/logout", "/user/register", "/error"
+        "/health", "/health/**", "/user/login", "/user/refresh", "/user/logout", "/user/register",
+        "/user/email/code", "/user/password/reset", "/error"
     };
 
     private final ObjectMapper om;

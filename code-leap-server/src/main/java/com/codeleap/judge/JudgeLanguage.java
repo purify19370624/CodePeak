@@ -126,6 +126,15 @@ public enum JudgeLanguage {
         return compileArgs;
     }
 
+    /** 后端自动拼接测试入口时使用的代码分隔标记。 */
+    public String harnessMarker() {
+        return switch (this) {
+            case PYTHON -> "# __CODELEAP_HARNESS_START__";
+            case RUST -> "// __CODELEAP_HARNESS_START__";
+            case CPP, JAVA, JAVASCRIPT -> "/* __CODELEAP_HARNESS_START__ */";
+        };
+    }
+
     public List<String> runArgs(int memoryMb) {
         return switch (this) {
             case CPP, RUST -> List.of("/w/" + artifactName);

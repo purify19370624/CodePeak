@@ -171,12 +171,28 @@ async function changePwd() {
 
 <style scoped>
 .profile {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: start;
+  gap: 18px;
+}
+.profile :deep(.el-card) {
+  overflow: hidden;
+  border-radius: 10px;
+}
+.profile :deep(.el-card__header) {
+  padding: 17px 20px;
+  border-bottom-color: var(--cl-border);
+  background: #fbfcfd;
+  color: #2d3440;
+  font-size: 13px;
+  font-weight: 650;
+}
+.profile :deep(.el-card__body) {
+  padding: 22px 20px 8px;
 }
 .form {
-  max-width: 480px;
+  max-width: none;
 }
 .hint {
   margin-left: 12px;
@@ -197,5 +213,14 @@ async function changePwd() {
 .avatar-hint {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+@media (max-width: 820px) {
+  .profile {
+    grid-template-columns: 1fr;
+  }
+  .avatar-editor {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 </style>

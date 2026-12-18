@@ -14,8 +14,11 @@ import com.codeleap.answer.mapper.ProblemReferenceSolutionMapper;
 import com.codeleap.common.BizException;
 import com.codeleap.judge.JudgeSubmission;
 import com.codeleap.judge.JudgeSubmissionMapper;
+import com.codeleap.learning.LearningService;
 import com.codeleap.problem.entity.Problem;
 import com.codeleap.problem.mapper.ProblemMapper;
+import com.codeleap.problem.version.ProblemVersion;
+import com.codeleap.problem.version.ProblemVersionService;
 import com.mybatisflex.core.query.QueryWrapper;
 
 import org.springframework.http.HttpStatus;
@@ -33,33 +36,42 @@ public class AnswerService {
     private final ProblemAnswerMapper answerMapper;
     private final ProblemReferenceSolutionMapper solutionMapper;
     private final JudgeSubmissionMapper submissionMapper;
+    private final LearningService learningService;
+    private final ProblemVersionService versionService;
 
     public AnswerService(ProblemMapper problemMapper, ProblemAnswerMapper answerMapper,
                          ProblemReferenceSolutionMapper solutionMapper,
-                         JudgeSubmissionMapper submissionMapper) {
+                         JudgeSubmissionMapper submissionMapper,
+                         LearningService learningService,
+                         ProblemVersionService versionService) {
         this.problemMapper = problemMapper;
         this.answerMapper = answerMapper;
         this.solutionMapper = solutionMapper;
         this.submissionMapper = submissionMapper;
+        this.learningService = learningService;
+        this.versionService = versionService;
     }
 
     public AnswerAccessVO access(Long userId, Long problemId) {
-        requireProblem(problemId);
-        long count = submissionMapper.selectCountByQuery(QueryWrapper.create()
-            .eq(JudgeSubmission::getUserId, userId)
-            .eq(JudgeSubmission::getProblemId, problemId));
-        return new AnswerAccessVO(count > 0, count);
+        return learningService.access(userId, problemId);
     }
 
     public ReferenceAnswerVO get(Long userId, Long problemId) {
-        requireProblem(problemId);
-        long count = submissionMapper.selectCountByQuery(QueryWrapper.create()
-            .eq(JudgeSubmission::getUserId, userId)
-            .eq(JudgeSubmission::getProblemId, problemId));
-        if (count == 0) {
-            throw new BizException(HttpStatus.FORBIDDEN, "提交本题一次后才能查看参考答案");
+        AnswerAccessVO access = learningService.access(userId, problemId);
+        if (!access.unlocked()) {
+            throw new BizException(HttpStatus.FORBIDDEN,
+                "先完成两次未通过尝试（其中至少一次能够运行）或直接通过本题，再查看完整参考答案");
         }
-        return ReferenceAnswerVO.of(problemId, requireAnswer(problemId), requireSolutions(problemId));
+        ProblemVersion version = versionService.currentPublished(problemId);
+        Map<String, String> solutions = versionService.publishedSolutions(version.getId());
+        if (solutions.size() != LANGUAGES.size() || LANGUAGES.stream()
+            .anyMatch(language -> !StringUtils.hasText(solutions.get(language)))) {
+            throw new BizException(HttpStatus.NOT_FOUND, "该版本的参考答案尚未配置完整");
+        }
+        learningService.recordEvent(userId, problemId, version.getId(), null,
+            LearningService.ANSWER_VIEWED, "version=" + version.getId());
+        return new ReferenceAnswerVO(problemId, version.getReferenceAnswer(), solutions,
+            version.getPublishedAt() == null ? version.getCreateTime() : version.getPublishedAt());
     }
 
     public ReferenceAnswerVO getForAdmin(Long problemId) {
@@ -94,7 +106,7 @@ public class AnswerService {
             solution.setProblemId(problemId);
             solution.setLanguage(entry.getKey());
             solution.setCode(entry.getValue());
-            solution.setVerified(1);
+            solution.setVerified(0);
             solution.setUpdateTime(now);
             solutionMapper.insertSelective(solution);
         }

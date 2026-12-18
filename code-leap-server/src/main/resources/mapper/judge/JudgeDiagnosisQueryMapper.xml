@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.codeleap.judge.JudgeDiagnosisQueryMapper">
+
+    <resultMap id="diagnosisRow" type="com.codeleap.judge.JudgeDiagnosisRow">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="problem_id" property="problemId"/>
+        <result column="problem_version_id" property="problemVersionId"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="diagnosis_category" property="diagnosisCategory"/>
+        <result column="diagnosis_case_no" property="diagnosisCaseNo"/>
+    </resultMap>
+
+    <sql id="diagnosisWhere">
+        WHERE js.user_id = #{userId}
+          AND js.status IN
+        <foreach collection="failureStatuses" item="status" open="(" separator="," close=")">
+            #{status}
+        </foreach>
+        <if test="startTime != null">
+            AND js.create_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND js.create_time &lt;= #{endTime}
+        </if>
+        <if test="titlePattern != null">
+            AND (
+            <if test="matchedStatuses != null and matchedStatuses.size() &gt; 0">
+                js.status IN
+                <foreach collection="matchedStatuses" item="status" open="(" separator="," close=")">
+                    #{status}
+                </foreach>
+                OR
+            </if>
+                EXISTS (
+                    SELECT 1 FROM problem_version pv
+                     WHERE pv.id = js.problem_version_id
+                       AND LOWER(pv.title) LIKE #{titlePattern} ESCAPE '!'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM problem p
+                     WHERE p.id = js.problem_id
+                       AND js.problem_version_id IS NULL
+                       AND LOWER(p.title) LIKE #{titlePattern} ESCAPE '!'
+                )
+            )
+        </if>
+    </sql>
+
+    <select id="selectPage" resultMap="diagnosisRow">
+        SELECT js.id, js.user_id, js.problem_id, js.problem_version_id, js.status,
+               js.create_time, js.diagnosis_category, js.diagnosis_case_no
+          FROM judge_submission js
+        <include refid="diagnosisWhere"/>
+         ORDER BY js.create_time DESC, js.id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM judge_submission js
+        <include refid="diagnosisWhere"/>
+    </select>
+</mapper>

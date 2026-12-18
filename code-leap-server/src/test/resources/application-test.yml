@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    enabled: false
   datasource:
     # 单测不连本地 MySQL/Redis，用内存库验证上下文与接口
     driver-class-name: org.h2.Driver
@@ -20,23 +22,42 @@ jwt:
   expire: 1h
 
 judge:
+  base-url: ""
   max-submissions-per-minute: 1000
   rate-limit-redis-enabled: false
   max-active-per-user: 100
   max-queue-size: 1000
+  admission:
+    redis-enabled: false
+    reconcile-interval-ms: 60000
+  worker:
+    enabled: true
   dispatch-interval-ms: 100
   heartbeat-interval-ms: 1000
   retry-backoff-seconds: 1
+  result-cache:
+    redis-enabled: false
+  events:
+    redis-enabled: false
 
 auth:
   login:
     rate-limit-redis-enabled: false
+  email:
+    redis-enabled: false
+    resend-cooldown: 1s
   cache:
     redis-enabled: false
 
 problem:
   search:
     fulltext-enabled: false
+  cache:
+    redis-enabled: false
+
+learning:
+  dashboard-cache:
+    enabled: false
 
 management:
   metrics:
