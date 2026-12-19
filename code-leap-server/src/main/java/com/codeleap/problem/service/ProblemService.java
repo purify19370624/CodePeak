@@ -140,6 +140,7 @@ public class ProblemService {
         List<Long> tagIds = existingTagIds(req.tagIds());
         Problem problem = new Problem();
         fill(problem, req, type);
+        problem.setProblemNo(problemMapper.nextProblemNo());
         LocalDateTime now = LocalDateTime.now();
         problem.setCreateTime(now);
         problem.setUpdateTime(now);

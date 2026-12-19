@@ -1,232 +1,380 @@
 <template>
   <div class="problem-page">
-    <div class="catalog-layout">
-      <button class="mobile-filter-trigger" type="button" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
-        <span>筛选条件</span>
-        <span class="mono">{{ activeFilterCount ? `${activeFilterCount} 项已选` : '全部题目' }}</span>
-      </button>
+    <SnowfallEffect />
 
-      <aside class="filter-panel" :class="{ open: filtersOpen }">
-        <div class="filter-title">
-          <div>
-            <strong>筛选题目</strong>
-          </div>
-          <button v-if="activeFilterCount" type="button" @click="reset">清空</button>
-        </div>
-
-        <div class="filter-section">
-          <label>难度</label>
-          <div class="option-list difficulty-options">
-            <button
-              type="button"
-              :class="{ active: query.difficulty === null }"
-              @click="setDifficulty(null)"
-            >
-              <span class="difficulty-dot all" />
-              <span>全部难度</span>
-            </button>
-            <button
-              v-for="item in DIFFICULTIES"
-              :key="item.value"
-              type="button"
-              :class="{ active: query.difficulty === item.value }"
-              @click="setDifficulty(item.value)"
-            >
-              <span class="difficulty-dot" :class="difficultyTone(item.value)" />
-              <span>{{ item.label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="filter-section">
-          <label for="problem-type-filter">题型</label>
-          <el-select
-            id="problem-type-filter"
-            v-model="query.type"
-            placeholder="全部题型"
-            clearable
-            class="filter-select"
-            @change="search"
-          >
-            <el-option v-for="item in PROBLEM_TYPES" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </div>
-
-        <div class="filter-section">
-          <label for="problem-tag-filter">知识点</label>
-          <el-select
-            id="problem-tag-filter"
-            v-model="query.tagId"
-            placeholder="全部知识点"
-            clearable
-            filterable
-            class="filter-select"
-            @change="search"
-          >
-            <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
-          </el-select>
-        </div>
-
-      </aside>
-
-      <section class="catalog-panel">
-        <div class="catalog-toolbar">
-          <div class="search-box">
+    <div class="catalog-shell">
+      <aside class="side-rail">
+        <div class="rail-inner">
+          <router-link class="rail-brand" to="/" aria-label="CodeLeap 首页">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8" />
-              <path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M8.4 7 3.8 12l4.6 5M15.6 7l4.6 5-4.6 5M13.7 5.5l-3.4 13" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <input
-              ref="searchInput"
-              v-model="query.keyword"
-              type="search"
-              placeholder="搜索题目标题…"
-              aria-label="搜索题目标题"
-              @keyup.enter="search"
+            <strong>CodeLeap</strong>
+          </router-link>
+
+          <nav class="rail-nav" aria-label="学习导航">
+            <router-link class="active" to="/">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4.5h12v11H4zM4 8h12M8 4.5v11" stroke="currentColor" stroke-width="1.5" /></svg>
+              题目
+            </router-link>
+            <router-link to="/analytics">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 16V9m4 7V5m4 11v-4m4 4V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+              学情分析
+            </router-link>
+            <router-link to="/recommendation">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 3 1.7 3.5 3.8.5-2.8 2.7.7 3.8L10 11.7l-3.4 1.8.7-3.8L4.5 7l3.8-.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+              推荐练习
+            </router-link>
+          </nav>
+
+          <div class="rail-divider" />
+          <section class="my-lists" aria-labelledby="my-lists-title">
+            <header>
+              <button
+                class="lists-toggle"
+                type="button"
+                aria-controls="favorite-folders-panel"
+                :aria-expanded="listsExpanded"
+                @click="listsExpanded = !listsExpanded"
+              >
+                <h2 id="my-lists-title">我的题单</h2>
+                <span>{{ favoriteCount }}</span>
+                <svg :class="{ open: listsExpanded }" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button class="add-folder-button" type="button" aria-label="新建收藏夹" title="新建收藏夹" @click="openNewFolder(null)">＋</button>
+            </header>
+            <div
+              id="favorite-folders-panel"
+              class="lists-collapse"
+              :class="{ open: listsExpanded }"
+              :aria-hidden="!listsExpanded"
+              :inert="!listsExpanded ? '' : null"
             >
-            <button v-if="query.keyword" type="button" aria-label="清除搜索" @click="clearKeyword">×</button>
-            <kbd>Enter</kbd>
-          </div>
-          <button class="search-button" type="button" @click="search">搜索</button>
-          <div class="toolbar-count">
-            <strong class="mono">{{ total }}</strong>
-            <span>道题目</span>
-          </div>
-        </div>
-
-        <div v-if="activeFilterCount" class="active-filters">
-          <span>已筛选</span>
-          <button v-if="query.difficulty !== null" type="button" @click="setDifficulty(null)">
-            {{ difficultyOf(query.difficulty).label }} <b>×</b>
-          </button>
-          <button v-if="query.type" type="button" @click="clearType">
-            {{ typeLabel(query.type) }} <b>×</b>
-          </button>
-          <button v-if="query.tagId !== null" type="button" @click="clearTag">
-            {{ selectedTagName }} <b>×</b>
-          </button>
-        </div>
-
-        <div class="table-wrap">
-          <div v-if="loading && !rows.length" class="loading-table" aria-label="题目加载中">
-            <div v-for="item in 7" :key="item" class="loading-row">
-              <span class="cl-skeleton number" />
-              <div>
-                <span class="cl-skeleton title" />
-                <span class="cl-skeleton subtitle" />
-              </div>
-              <span class="cl-skeleton short" />
-              <span class="cl-skeleton short" />
-            </div>
-          </div>
-
-          <div v-else-if="errorMessage" class="state-panel">
-            <div class="state-icon">!</div>
-            <strong>题目暂时没有加载出来</strong>
-            <p>{{ errorMessage }}</p>
-            <el-button type="primary" @click="load">重新加载</el-button>
-          </div>
-
-          <el-table
-            v-else-if="rows.length"
-            v-loading="loading"
-            :data="rows"
-            class="problem-table"
-            row-key="id"
-            @row-click="openProblem"
-          >
-            <el-table-column label="序号" width="72">
-              <template #default="{ $index }">
-                <span class="row-number mono">{{ String((pageNum - 1) * pageSize + $index + 1).padStart(2, '0') }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="题目" min-width="300">
-              <template #default="{ row }">
-                <div class="problem-cell">
-                  <router-link class="problem-title" :to="`/problems/${row.id}`" @click.stop>
-                    {{ row.title }}
-                  </router-link>
-                  <div class="problem-subline">
-                    <span>{{ typeLabel(row.type) }}</span>
-                    <span v-if="row.tags?.length">{{ row.tags[0].name }}</span>
+              <div class="lists-collapse-inner">
+                <div v-for="folder in favoriteFolders" :key="folder.id" class="favorite-folder">
+                  <button
+                    class="folder-toggle"
+                    type="button"
+                    :aria-expanded="expandedFolderIds.has(folder.id)"
+                    @click="toggleFolder(folder.id)"
+                  >
+                    <svg :class="{ open: expandedFolderIds.has(folder.id) }" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <strong>{{ folder.name }}</strong>
+                    <span>{{ folder.problemCount }}</span>
+                  </button>
+                  <div class="folder-collapse" :class="{ open: expandedFolderIds.has(folder.id) }">
+                    <div class="folder-collapse-inner">
+                      <div v-if="folder.problems.length" class="favorite-list">
+                        <div v-for="item in folder.problems" :key="item.id" class="favorite-item">
+                          <router-link :to="`/problems/${item.id}`">
+                            <i :class="difficultyTone(item.difficulty)" />
+                            <span><template v-if="item.problemNo != null">#{{ item.problemNo }} </template>{{ item.title }}</span>
+                          </router-link>
+                          <button
+                            type="button"
+                            :disabled="favoritePendingKey === `${folder.id}:${item.id}`"
+                            :aria-label="`从 ${folder.name} 移除 ${item.title}`"
+                            title="从收藏夹移除"
+                            @click="removeFromFolder(folder, item)"
+                          >×</button>
+                        </div>
+                      </div>
+                      <p v-else class="favorite-empty">暂无题目</p>
+                    </div>
                   </div>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="难度" width="96">
-              <template #default="{ row }">
-                <span class="difficulty-label" :class="difficultyTone(row.difficulty)">
-                  {{ difficultyOf(row.difficulty).label }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column label="知识点" min-width="190">
-              <template #default="{ row }">
-                <div v-if="row.tags?.length" class="tag-list">
-                  <span v-for="tag in row.tags.slice(0, 2)" :key="tag.id">{{ tag.name }}</span>
-                  <span v-if="row.tags.length > 2" class="tag-more">+{{ row.tags.length - 2 }}</span>
-                </div>
-                <span v-else class="muted">未分类</span>
-              </template>
-            </el-table-column>
-            <el-table-column width="124" align="right">
-              <template #default="{ row }">
-                <button class="row-action" type="button" @click.stop="openProblem(row)">
-                  开始练习
-                  <span aria-hidden="true">→</span>
-                </button>
-              </template>
-            </el-table-column>
-          </el-table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </aside>
 
-          <div v-else class="state-panel">
-            <div class="state-icon empty">0</div>
-            <strong>没有找到符合条件的题目</strong>
-            <p>换一个关键词，或清除当前筛选条件后再试。</p>
-            <el-button @click="reset">查看全部题目</el-button>
+      <main class="catalog-main">
+        <div class="catalog-body">
+          <header class="catalog-actions">
+            <button class="mobile-menu-button" type="button" aria-label="打开导航" @click="mobileMenuOpen = true">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+            </button>
+            <router-link class="mobile-brand" to="/">CodeLeap</router-link>
+            <div class="catalog-actions-right">
+              <el-dropdown trigger="click" @command="onUserCommand">
+                <button class="action-user" type="button" aria-label="打开用户菜单">
+                  <el-avatar :size="32" :src="store.user?.avatar">{{ userInitial }}</el-avatar>
+                  <span>{{ displayName }}</span>
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="profile">个人主页</el-dropdown-item>
+                    <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </header>
+
+          <div class="workspace-columns">
+            <section class="problem-center">
+              <div class="problem-tools">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8" /><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                  <input ref="searchInput" v-model="query.keyword" type="search" placeholder="搜索题目" aria-label="搜索题目" @keyup.enter="search">
+                  <button v-if="query.keyword" type="button" aria-label="清空搜索" @click="clearKeyword">×</button>
+                </div>
+                <button class="search-action" type="button" @click="search">搜索</button>
+                <el-select v-model="query.type" placeholder="题目类型" clearable class="type-select" aria-label="筛选题目类型" @change="search">
+                  <el-option v-for="item in PROBLEM_TYPES" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+                <el-select v-model="query.difficulty" placeholder="难度" clearable class="difficulty-select" aria-label="筛选难度" @change="search">
+                  <el-option v-for="item in DIFFICULTIES" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+                <el-select v-model="query.tagId" placeholder="知识点" clearable filterable class="tag-select" aria-label="筛选知识点" @change="search">
+                  <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+                </el-select>
+                <button v-if="activeFilterCount" class="reset-button" type="button" @click="reset">重置筛选</button>
+              </div>
+
+              <div v-if="activeFilterCount" class="active-filters">
+                <button v-if="query.difficulty !== null" type="button" @click="setDifficulty(null)">{{ difficultyOf(query.difficulty).label }} <b>×</b></button>
+                <button v-if="query.type" type="button" @click="setType(null)">{{ typeLabel(query.type) }} <b>×</b></button>
+                <button v-if="query.tagId !== null" type="button" @click="setTag(null)">{{ selectedTagName }} <b>×</b></button>
+              </div>
+
+              <div class="list-summary">
+                <span><strong>{{ total }}</strong> 道题目</span>
+                <span>{{ currentTagTitle }}</span>
+              </div>
+
+              <div v-if="loading && !rows.length" class="loading-list" aria-label="题目加载中">
+                <div v-for="item in 8" :key="item">
+                  <span class="cl-skeleton dot" /><span class="cl-skeleton number" />
+                  <span class="cl-skeleton title" /><span class="cl-skeleton tag" />
+                  <span class="cl-skeleton short" />
+                </div>
+              </div>
+
+              <div v-else-if="errorMessage" class="list-state">
+                <strong>题目列表暂时没有加载出来</strong>
+                <p>{{ errorMessage }}</p>
+                <el-button type="primary" @click="load">重新加载</el-button>
+              </div>
+
+              <div v-else-if="rows.length" class="problem-list">
+                <div class="list-head" aria-hidden="true">
+                  <span /><span>#</span><span>题目</span><span class="head-tags">标签</span><span>难度</span><span class="head-arrow" />
+                </div>
+                <div
+                  v-for="(row, index) in rows"
+                  :key="row.id"
+                  class="problem-row"
+                  role="link"
+                  tabindex="0"
+                  @click="openProblem(row)"
+                  @keydown.enter="openProblem(row)"
+                >
+                  <span class="status-dot" title="待尝试" aria-label="待尝试" />
+                  <span class="row-number">{{ row.problemNo ?? Math.max(1, total - ((pageNum - 1) * pageSize + index)) }}.</span>
+                  <div class="row-title-wrap">
+                    <router-link class="problem-title" :to="`/problems/${row.id}`" @click.stop>{{ row.title }}</router-link>
+                    <span class="row-type">{{ typeLabel(row.type) }}</span>
+                  </div>
+                  <div v-if="row.tags?.length" class="row-tags" :title="row.tags.map((tag) => tag.name).join('、')">
+                    <span v-for="tag in row.tags.slice(0, 2)" :key="tag.id || tag.name">{{ tag.name }}</span>
+                    <span v-if="row.tags.length > 2" class="tag-more">+{{ row.tags.length - 2 }}</span>
+                  </div>
+                  <span v-else class="row-tags empty">—</span>
+                  <span class="difficulty-label" :class="difficultyTone(row.difficulty)">{{ difficultyOf(row.difficulty).label }}</span>
+                  <el-popover trigger="click" placement="bottom-end" :width="220" popper-class="favorite-folder-popper">
+                    <template #reference>
+                      <button
+                        class="favorite-button"
+                        :class="{ active: isFavorite(row.id) }"
+                        type="button"
+                        :aria-label="isFavorite(row.id) ? `管理 ${row.title} 的收藏夹` : `收藏 ${row.title}`"
+                        :title="isFavorite(row.id) ? '管理收藏夹' : '加入我的题单'"
+                        @click.stop
+                      >{{ isFavorite(row.id) ? '★' : '☆' }}</button>
+                    </template>
+                    <div class="folder-picker" @click.stop>
+                      <strong>加入收藏夹</strong>
+                      <button
+                        v-for="folder in favoriteFolders"
+                        :key="folder.id"
+                        type="button"
+                        :class="{ selected: folderHasProblem(folder, row.id) }"
+                        :disabled="favoritePendingKey === `${folder.id}:${row.id}`"
+                        @click="toggleProblemInFolder(row, folder)"
+                      >
+                        <i>{{ folderHasProblem(folder, row.id) ? '✓' : '' }}</i>
+                        <span>{{ folder.name }}</span>
+                        <small>{{ folder.problemCount }}</small>
+                      </button>
+                      <button class="create-folder-option" type="button" @click="openNewFolder(row)">
+                        <i>＋</i><span>新建收藏夹</span>
+                      </button>
+                    </div>
+                  </el-popover>
+                </div>
+              </div>
+
+              <div v-else class="list-state">
+                <strong>没有找到符合条件的题目</strong>
+                <p>换一个关键词，或放宽当前筛选条件后再试试。</p>
+                <el-button @click="reset">查看全部题目</el-button>
+              </div>
+
+              <footer v-if="total > 0" class="list-footer">
+                <el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="pageNum" @current-change="changePage" />
+                <span>第 {{ pageNum }} / {{ Math.ceil(total / pageSize) }} 页</span>
+              </footer>
+            </section>
+
+            <aside class="right-rail">
+              <section class="daily-card">
+                <header>
+                  <div><strong>每日 {{ dailyProblem?.limitN || 1 }} 题</strong><span>{{ todayLabel }}</span></div>
+                  <span class="daily-mark">⌁</span>
+                </header>
+                <div class="mini-calendar" aria-label="本月日历">
+                  <span v-for="weekday in weekdays" :key="weekday" class="weekday">{{ weekday }}</span>
+                  <span v-for="(day, index) in calendarCells" :key="index" :class="{ blank: !day, today: day === todayDate }">{{ day }}</span>
+                </div>
+                <div v-if="dailyProblem" class="daily-body">
+                  <span class="difficulty-label" :class="difficultyTone(dailyProblem.difficulty)">{{ difficultyOf(dailyProblem.difficulty).label }}</span>
+                  <h2>{{ dailyProblem.title }}</h2>
+                  <div class="daily-meta">
+                    <span v-if="dailyProblem.problemNo != null" class="daily-number">#{{ dailyProblem.problemNo }}</span>
+                    <span v-for="tag in dailyProblem.tags?.slice(0, 3)" :key="tag">{{ tag }}</span>
+                    <span v-if="dailyProblem.tags?.length > 3" class="daily-tag-more">+{{ dailyProblem.tags.length - 3 }}</span>
+                  </div>
+                  <div v-if="dailyProblem.recommendations?.length > 1" class="daily-alternates">
+                    <span>同组推荐</span>
+                    <button v-for="item in dailyProblem.recommendations.slice(1)" :key="item.id" type="button" @click="openProblem(item)">
+                      <b><template v-if="item.problemNo != null">#{{ item.problemNo }} </template>{{ item.title }}</b><em :class="difficultyTone(item.difficulty)">{{ difficultyOf(item.difficulty).label }}</em>
+                    </button>
+                  </div>
+                  <button class="daily-start" type="button" @click="openProblem(dailyProblem)">开始答题</button>
+                </div>
+                <div v-else class="daily-placeholder">{{ dailyLoading ? '正在生成今日推荐' : '今日题目准备中' }}</div>
+              </section>
+
+              <section class="rail-card">
+                <h2>快捷入口</h2>
+                <router-link to="/profile"><span>个人主页</span><b>提交日历与资料</b></router-link>
+                <router-link to="/diagnosis"><span>错题本</span><b>定位薄弱知识点</b></router-link>
+                <router-link to="/recommendation"><span>推荐练习</span><b>继续下一道题</b></router-link>
+              </section>
+            </aside>
           </div>
         </div>
-
-        <div v-if="total > 0" class="catalog-footer">
-          <span>第 {{ pageNum }} 页，共 {{ Math.ceil(total / pageSize) }} 页</span>
-          <el-pagination
-            background
-            layout="prev, pager, next"
-            :total="total"
-            :page-size="pageSize"
-            :current-page="pageNum"
-            @current-change="changePage"
-          />
-        </div>
-      </section>
+      </main>
     </div>
+
+    <el-drawer v-model="mobileMenuOpen" direction="ltr" size="min(86vw, 310px)" :with-header="false">
+      <div class="mobile-panel">
+        <router-link class="mobile-panel-brand" to="/" @click="mobileMenuOpen = false">CodeLeap</router-link>
+        <nav class="mobile-panel-nav" aria-label="移动端导航">
+          <router-link to="/" @click="mobileMenuOpen = false">题目</router-link>
+          <router-link to="/diagnosis" @click="mobileMenuOpen = false">错题本</router-link>
+          <router-link to="/analytics" @click="mobileMenuOpen = false">学情分析</router-link>
+          <router-link to="/recommendation" @click="mobileMenuOpen = false">推荐练习</router-link>
+          <router-link to="/profile" @click="mobileMenuOpen = false">个人主页</router-link>
+        </nav>
+        <section class="mobile-panel-favorites">
+          <h3>我的题单 <span>{{ favoriteCount }}</span></h3>
+          <div v-for="folder in favoriteFolders" :key="folder.id" class="mobile-folder-group">
+            <h4>{{ folder.name }} <span>{{ folder.problemCount }}</span></h4>
+            <router-link v-for="item in folder.problems" :key="item.id" :to="`/problems/${item.id}`" @click="mobileMenuOpen = false">
+              <i :class="difficultyTone(item.difficulty)" /><template v-if="item.problemNo != null">#{{ item.problemNo }} </template>{{ item.title }}
+            </router-link>
+            <p v-if="!folder.problems.length">暂无题目</p>
+          </div>
+        </section>
+        <button class="mobile-logout" type="button" @click="onUserCommand('logout')">退出登录</button>
+      </div>
+    </el-drawer>
+
+    <el-dialog v-model="folderDialogOpen" title="新建收藏夹" width="min(92vw, 380px)" append-to-body>
+      <el-input
+        v-model="newFolderName"
+        maxlength="50"
+        show-word-limit
+        placeholder="输入收藏夹名称"
+        @keyup.enter="submitNewFolder"
+      />
+      <template #footer>
+        <el-button @click="folderDialogOpen = false">取消</el-button>
+        <el-button type="primary" :loading="creatingFolder" @click="submitNewFolder">创建</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listProblems, listTags } from '../../api/problem'
+import SnowfallEffect from '../../components/SnowfallEffect.vue'
+import {
+  addFavoriteToFolder,
+  createFavoriteFolder,
+  getDailyProblem,
+  listFavoriteFolders,
+  listProblems,
+  listTags,
+  removeFavoriteFromFolder,
+} from '../../api/problem'
+import { useUserStore } from '../../stores/user'
 import { DIFFICULTIES, PROBLEM_TYPES, difficultyOf, typeLabel } from '../../utils/problem'
 import { useScrollPreserver } from '../../utils/scroll'
 
 const route = useRoute()
 const router = useRouter()
-
+const store = useUserStore()
 const rows = ref([])
 const tags = ref([])
+const dailyProblem = ref(null)
+const dailyLoading = ref(true)
 const total = ref(0)
 const pageNum = ref(1)
-const pageSize = 10
+const pageSize = 12
 const loading = ref(false)
 const errorMessage = ref('')
-const filtersOpen = ref(false)
 const searchInput = ref(null)
+const mobileMenuOpen = ref(false)
+const favoriteFolders = ref([])
+const favoritePendingKey = ref('')
+const listsExpanded = ref(true)
+const expandedFolderIds = ref(new Set())
+const foldersInitialized = ref(false)
+const folderDialogOpen = ref(false)
+const newFolderName = ref('')
+const pendingFolderProblemId = ref(null)
+const creatingFolder = ref(false)
 const query = reactive({ keyword: '', difficulty: null, type: null, tagId: null })
 const { preserveScroll } = useScrollPreserver()
 
-const activeFilterCount = computed(() => [query.difficulty !== null, Boolean(query.type), query.tagId !== null].filter(Boolean).length)
+const displayName = computed(() => store.user?.nickname || store.user?.username || '用户')
+const userInitial = computed(() => displayName.value.slice(0, 1).toUpperCase())
+const activeFilterCount = computed(() => [query.difficulty !== null, Boolean(query.type), query.tagId !== null && query.tagId !== ''].filter(Boolean).length)
 const selectedTagName = computed(() => tags.value.find((tag) => tag.id === query.tagId)?.name || `知识点 #${query.tagId}`)
+const currentTagTitle = computed(() => query.tagId === null ? '按题号排序' : selectedTagName.value)
+const favoriteIds = computed(() => new Set(
+  favoriteFolders.value.flatMap((folder) => folder.problems.map((item) => item.id)),
+))
+const favoriteCount = computed(() => favoriteIds.value.size)
+const todayLabel = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date())
+const todayDate = new Date().getDate()
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+const calendarCells = (() => {
+  const now = new Date()
+  const firstWeekday = new Date(now.getFullYear(), now.getMonth(), 1).getDay()
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+  return [...Array.from({ length: firstWeekday }, () => null), ...Array.from({ length: days }, (_, index) => index + 1)]
+})()
 
 async function load() {
   loading.value = true
@@ -238,7 +386,7 @@ async function load() {
       keyword: query.keyword.trim() || undefined,
       difficulty: query.difficulty ?? undefined,
       type: query.type || undefined,
-      tagId: query.tagId ?? undefined,
+      tagId: query.tagId === '' ? undefined : (query.tagId ?? undefined),
     })
     rows.value = page.records || []
     total.value = page.total || 0
@@ -251,9 +399,106 @@ async function load() {
   }
 }
 
+async function loadDailyProblem() {
+  dailyLoading.value = true
+  try {
+    dailyProblem.value = await getDailyProblem()
+  } catch {
+    dailyProblem.value = null
+  } finally {
+    dailyLoading.value = false
+  }
+}
+
+async function loadFavoriteFolders() {
+  try {
+    const folders = await listFavoriteFolders()
+    favoriteFolders.value = folders || []
+    if (!foldersInitialized.value) {
+      const next = new Set()
+      if (favoriteFolders.value[0]) next.add(favoriteFolders.value[0].id)
+      expandedFolderIds.value = next
+      foldersInitialized.value = true
+    }
+  } catch {
+    favoriteFolders.value = []
+  }
+}
+
+function isFavorite(problemId) {
+  return favoriteIds.value.has(problemId)
+}
+
+function folderHasProblem(folder, problemId) {
+  return folder.problems.some((item) => item.id === problemId)
+}
+
+function toggleFolder(folderId) {
+  const next = new Set(expandedFolderIds.value)
+  if (next.has(folderId)) next.delete(folderId)
+  else next.add(folderId)
+  expandedFolderIds.value = next
+}
+
+async function toggleProblemInFolder(row, folder) {
+  const key = `${folder.id}:${row.id}`
+  if (favoritePendingKey.value === key) return
+  favoritePendingKey.value = key
+  try {
+    if (folderHasProblem(folder, row.id)) {
+      await removeFavoriteFromFolder(folder.id, row.id)
+    } else {
+      await addFavoriteToFolder(folder.id, row.id)
+      const next = new Set(expandedFolderIds.value)
+      next.add(folder.id)
+      expandedFolderIds.value = next
+    }
+    await loadFavoriteFolders()
+  } catch {
+    // 请求层已经显示错误提示，保留当前收藏状态。
+  } finally {
+    favoritePendingKey.value = ''
+  }
+}
+
+async function removeFromFolder(folder, item) {
+  await toggleProblemInFolder(item, folder)
+}
+
+function openNewFolder(problem) {
+  pendingFolderProblemId.value = problem?.id ?? null
+  newFolderName.value = ''
+  folderDialogOpen.value = true
+}
+
+async function submitNewFolder() {
+  const name = newFolderName.value.trim()
+  if (!name) {
+    ElMessage.warning('请输入收藏夹名称')
+    return
+  }
+  creatingFolder.value = true
+  try {
+    const folder = await createFavoriteFolder(name)
+    if (pendingFolderProblemId.value !== null) {
+      await addFavoriteToFolder(folder.id, pendingFolderProblemId.value)
+    }
+    const next = new Set(expandedFolderIds.value)
+    next.add(folder.id)
+    expandedFolderIds.value = next
+    listsExpanded.value = true
+    folderDialogOpen.value = false
+    await loadFavoriteFolders()
+  } catch {
+    // 创建失败的提示由请求层统一处理。
+  } finally {
+    creatingFolder.value = false
+    pendingFolderProblemId.value = null
+  }
+}
+
 function search() {
   pageNum.value = 1
-  filtersOpen.value = false
   load()
 }
 
@@ -267,18 +512,18 @@ function setDifficulty(value) {
   search()
 }
 
+function setType(value) {
+  query.type = value
+  search()
+}
+
+function setTag(value) {
+  query.tagId = value
+  search()
+}
+
 function clearKeyword() {
   query.keyword = ''
-  search()
-}
-
-function clearType() {
-  query.type = null
-  search()
-}
-
-function clearTag() {
-  query.tagId = null
   search()
 }
 
@@ -297,11 +542,24 @@ function difficultyTone(value) {
   return 'hard'
 }
 
+async function focusProblemSearch() {
+  searchInput.value?.focus()
+  searchInput.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
 async function focusSearchFromQuery() {
   if (route.query.focus !== 'search') return
   await nextTick()
-  searchInput.value?.focus()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  await focusProblemSearch()
+}
+
+async function onUserCommand(command) {
+  mobileMenuOpen.value = false
+  if (command === 'profile') router.push('/profile')
+  else if (command === 'logout') {
+    await store.logout()
+    await router.push('/login')
+  }
 }
 
 watch(() => route.query.focus, focusSearchFromQuery)
@@ -311,531 +569,579 @@ onMounted(async () => {
   } catch {
     tags.value = []
   }
-  await Promise.all([load(), focusSearchFromQuery()])
+  await Promise.all([load(), loadDailyProblem(), loadFavoriteFolders(), focusSearchFromQuery()])
 })
 </script>
 
 <style scoped>
 .problem-page {
-  width: min(1440px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 28px 0 52px;
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+  color: #2f3338;
+  background: #fff;
 }
 
-.catalog-layout {
+.problem-page :deep(.snowfall-canvas) {
+  top: 0;
+  height: 100vh;
+}
+
+.catalog-shell {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  align-items: start;
-  gap: 18px;
+  min-height: 100vh;
+  grid-template-columns: 264px minmax(0, 1fr);
 }
 
-.filter-panel,
-.catalog-panel {
-  border: 1px solid var(--cl-border);
-  border-radius: 10px;
-  background: var(--cl-surface);
-}
-
-.filter-panel {
+.side-rail {
   position: sticky;
-  top: calc(var(--cl-header-height) + 18px);
-  overflow: hidden;
+  top: 0;
+  height: 100vh;
+  border-right: 1px solid #eceef0;
+  background: rgba(255, 255, 255, 0.96);
 }
 
-.filter-title {
+.rail-inner {
   display: flex;
-  padding: 18px 18px 14px;
-  align-items: flex-start;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--cl-border);
+  height: 100%;
+  padding: 16px 14px 14px;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.filter-title div {
+.rail-brand {
+  display: flex;
+  min-height: 42px;
+  padding: 0 8px;
+  align-items: center;
+  gap: 8px;
+  color: #222;
+}
+
+.rail-brand svg {
+  width: 25px;
+  height: 25px;
+  color: #ffa116;
+}
+
+.rail-brand strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.rail-nav {
   display: grid;
-  gap: 2px;
+  margin-top: 13px;
+  gap: 3px;
 }
 
-.filter-title strong {
+.rail-nav a {
+  display: flex;
+  min-height: 43px;
+  padding: 0 13px;
+  align-items: center;
+  gap: 11px;
+  border-radius: 6px;
+  color: #444950;
   font-size: 14px;
+  font-weight: 550;
 }
 
-.filter-title span {
-  color: var(--cl-text-secondary);
-  font-size: 11px;
+.rail-nav a svg {
+  width: 19px;
+  height: 19px;
 }
 
-.filter-title button {
-  padding: 2px 0;
+.rail-nav a:hover {
+  background: #f6f7f9;
+}
+
+.rail-nav a.active {
+  color: #202327;
+  background: #f0f2f5;
+  font-weight: 650;
+}
+
+.rail-divider {
+  height: 1px;
+  margin: 14px 9px 12px;
+  background: #e9ebee;
+}
+
+.my-lists {
+  min-height: 0;
+  padding: 1px 2px 0;
+}
+
+.my-lists > header {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 3px;
+}
+
+.lists-toggle {
+  display: flex;
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px 0 8px;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
   border: 0;
-  color: var(--cl-accent-dark);
+  border-radius: 5px;
   background: transparent;
-  font-size: 12px;
   cursor: pointer;
 }
 
-.filter-section {
+.lists-toggle:hover { background: #f5f6f8; }
+
+.lists-toggle h2 {
+  margin: 0;
+  color: #4e555d;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.lists-toggle span {
   display: grid;
-  padding: 16px 18px;
-  gap: 9px;
-  border-bottom: 1px solid #eef0f3;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 10px;
+  color: #7b838c;
+  background: #eef1f4;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
-.filter-section label {
-  color: #7b8492;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+.lists-toggle svg {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  color: #9299a1;
+  transition: transform 0.2s ease;
 }
 
-.option-list {
-  display: grid;
-  gap: 4px;
-}
+.lists-toggle svg.open { transform: rotate(180deg); }
 
-.difficulty-options button {
-  display: flex;
-  min-height: 34px;
-  padding: 0 9px;
-  align-items: center;
-  gap: 9px;
+.add-folder-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: 0 0 auto;
   border: 0;
-  border-radius: 6px;
-  color: #4e5868;
+  border-radius: 5px;
+  color: #727a83;
   background: transparent;
-  font-size: 12px;
+  cursor: pointer;
+  font-size: 17px;
+}
+
+.add-folder-button:hover { color: #222; background: #eef1f4; }
+
+.lists-collapse,
+.folder-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.22s ease, opacity 0.16s ease;
+}
+
+.lists-collapse.open,
+.folder-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.lists-collapse-inner,
+.folder-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.favorite-folder + .favorite-folder {
+  margin-top: 2px;
+}
+
+.folder-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 5px;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 5px;
+  color: #606871;
+  background: transparent;
   cursor: pointer;
   text-align: left;
 }
 
-.difficulty-options button:hover {
-  background: #f7f8fa;
+.folder-toggle:hover { background: #f3f5f7; }
+
+.folder-toggle svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: #949ba3;
+  transition: transform 0.18s ease;
 }
 
-.difficulty-options button.active {
-  color: #2b3038;
-  background: #f1f3f5;
-  font-weight: 650;
+.folder-toggle svg.open { transform: rotate(90deg); }
+.folder-toggle strong { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.folder-toggle span { margin-left: auto; color: #9aa0a7; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+.favorite-list {
+  display: grid;
+  max-height: 30vh;
+  padding-left: 12px;
+  gap: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.difficulty-dot {
-  width: 7px;
-  height: 7px;
+.favorite-item {
+  display: flex;
+  min-width: 0;
+  min-height: 35px;
+  align-items: center;
+  border-radius: 5px;
+}
+
+.favorite-item:hover {
+  background: #f3f5f7;
+}
+
+.favorite-item a {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  padding: 7px 4px 7px 8px;
+  align-items: center;
+  gap: 7px;
+  color: #555c64;
+  font-size: 11px;
+}
+
+.favorite-item i,
+.mobile-panel-favorites i {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
   border-radius: 50%;
 }
 
-.difficulty-dot.all { background: #98a2b3; }
-.difficulty-dot.easy { background: #24936c; }
-.difficulty-dot.medium { background: #d88920; }
-.difficulty-dot.hard { background: #d94f4f; }
+.favorite-item i.easy, .mobile-panel-favorites i.easy { background: #00af9b; }
+.favorite-item i.medium, .mobile-panel-favorites i.medium { background: #ffa116; }
+.favorite-item i.hard, .mobile-panel-favorites i.hard { background: #ef4743; }
 
-.filter-select {
-  width: 100%;
-}
-
-.catalog-panel {
-  min-width: 0;
+.favorite-item a span {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.catalog-toolbar {
-  display: flex;
-  padding: 16px 18px;
-  align-items: center;
-  gap: 9px;
-}
-
-.search-box {
-  display: flex;
-  width: min(500px, 100%);
-  height: 38px;
-  padding: 0 9px 0 12px;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--cl-border-strong);
-  border-radius: 7px;
-  background: #fff;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.search-box:focus-within {
-  border-color: var(--cl-accent);
-  box-shadow: 0 0 0 3px rgba(233, 120, 18, 0.1);
-}
-
-.search-box svg {
+.favorite-item > button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
   flex: 0 0 auto;
-  width: 17px;
-  height: 17px;
-  color: #7f8997;
-}
-
-.search-box input {
-  min-width: 0;
-  height: 100%;
-  flex: 1;
   border: 0;
-  outline: 0;
-  color: var(--cl-text);
+  border-radius: 50%;
+  color: #a0a6ad;
   background: transparent;
-  font-size: 13px;
+  cursor: pointer;
+  font-size: 16px;
 }
 
-.search-box input::-webkit-search-cancel-button {
-  display: none;
+.favorite-item > button:hover {
+  color: #df3935;
+  background: #fff0ef;
 }
 
-.search-box > button {
-  width: 24px;
-  height: 24px;
+.favorite-empty {
+  margin: 3px 8px 0;
+  color: #9a9fa6;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.catalog-main {
+  min-width: 0;
+}
+
+.catalog-body {
+  display: grid;
+  width: min(1592px, calc(100% - 44px));
+  margin: 0 auto;
+  padding: 9px 0 44px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  column-gap: 28px;
+}
+
+.catalog-actions {
+  display: flex;
+  height: 32px;
+  margin-bottom: 6px;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.catalog-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.catalog-actions-right > button,
+.catalog-actions-right > a {
+  display: inline-flex;
+  height: 32px;
+  padding: 0;
+  align-items: center;
   border: 0;
-  border-radius: 4px;
-  color: #7c8593;
+  color: #555b62;
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalog-actions-right > button,
+.catalog-actions-right > a { width: 32px; justify-content: center; }
+
+.catalog-actions-right > button:hover,
+.catalog-actions-right > a:hover { color: #111; background: #f2f3f5; border-radius: 50%; }
+.catalog-actions-right svg { width: 19px; height: 19px; }
+
+.action-user {
+  display: inline-flex;
+  height: 36px;
+  padding: 0 5px 0 2px;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 18px;
+  color: #444;
+  background: #f3f4f6;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.action-user svg { width: 13px; height: 13px; color: #777; }
+.mobile-menu-button, .mobile-brand { display: none; }
+
+.workspace-columns {
+  display: grid;
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 28px;
+}
+
+.problem-center { min-width: 0; }
+
+.problem-tools { display: flex; margin-bottom: 10px; align-items: center; gap: 8px; }
+.search-box { display: flex; height: 36px; padding: 0 12px; flex: 1 1 250px; align-items: center; gap: 8px; border-radius: 18px; background: #f3f4f6; }
+.search-box:focus-within { box-shadow: 0 0 0 2px rgba(0, 122, 255, 0.14); }
+.search-box svg { width: 17px; height: 17px; flex: 0 0 auto; color: #777; }
+.search-box input { width: 100%; min-width: 0; border: 0; outline: 0; color: #333; background: transparent; font-size: 13px; }
+.search-box input::-webkit-search-cancel-button { display: none; }
+.search-box button { padding: 0; border: 0; color: #999; background: transparent; cursor: pointer; font-size: 18px; }
+.search-action, .reset-button { height: 36px; padding: 0 14px; border: 0; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.search-action { color: #fff; background: #262626; }
+.search-action:hover { background: #3b3b3b; }
+.type-select { width: 120px; }
+.difficulty-select { width: 96px; }
+.tag-select { width: 144px; }
+.type-select :deep(.el-select__wrapper), .difficulty-select :deep(.el-select__wrapper), .tag-select :deep(.el-select__wrapper) { min-height: 36px; border-radius: 18px; background: #f3f4f6; box-shadow: none; }
+.reset-button { color: var(--cl-action); background: transparent; }
+
+.active-filters { display: flex; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+.active-filters button { padding: 3px 8px; border: 0; border-radius: 999px; color: #555; background: #eef1f4; cursor: pointer; font-size: 11px; }
+.active-filters b { margin-left: 3px; color: #999; }
+
+.list-summary { display: flex; height: 36px; padding: 0 9px; align-items: center; justify-content: space-between; border-top: 1px solid #edf0f3; color: #999; font-size: 11px; }
+.list-summary strong { color: #555; font-weight: 600; }
+.problem-list { display: grid; }
+.list-head, .problem-row { display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 190px 58px 30px; align-items: center; column-gap: 5px; }
+.list-head { min-height: 30px; padding: 0 8px; color: #a0a5ac; font-size: 10px; font-weight: 600; }
+.problem-row { min-height: 43px; padding: 0 8px; border-radius: 5px; cursor: pointer; outline: none; }
+.problem-row:nth-child(odd) { background: #fafafa; }
+.problem-row:hover, .problem-row:focus-visible { background: #f1f5fb; }
+.status-dot { width: 8px; height: 8px; justify-self: center; border-radius: 50%; background: #d9dde2; }
+.row-number { color: #666; font-size: 12px; font-variant-numeric: tabular-nums; }
+.row-title-wrap { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
+.problem-title { overflow: hidden; color: #303030; font-size: 13px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.problem-title:hover { color: var(--cl-action); }
+.row-type { flex: 0 0 auto; color: #aaa; font-size: 10px; }
+.row-tags { display: flex; min-width: 0; align-items: center; gap: 4px; overflow: hidden; }
+.row-tags span { display: inline-flex; height: 20px; padding: 0 6px; flex: 0 1 auto; align-items: center; overflow: hidden; border-radius: 4px; color: #596675; background: #edf1f5; font-size: 10px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.row-tags span.tag-more { flex: 0 0 auto; padding: 0 4px; color: #89929d; background: transparent; }
+.row-tags.empty { color: #bbb; font-size: 11px; }
+.difficulty-label { font-size: 12px; font-weight: 550; white-space: nowrap; }
+.difficulty-label.easy { color: #00af9b; }
+.difficulty-label.medium { color: #ffa116; }
+.difficulty-label.hard { color: #ef4743; }
+.favorite-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-self: center;
+  border: 0;
+  border-radius: 50%;
+  color: #a7adb5;
   background: transparent;
   cursor: pointer;
   font-size: 18px;
   line-height: 1;
 }
 
-.search-box kbd {
-  padding: 2px 6px;
-  border: 1px solid #dfe3e8;
-  border-radius: 4px;
-  color: #8a94a3;
-  background: #f8f9fa;
-  font: 10px var(--cl-font-mono);
+.favorite-button:hover {
+  color: #ffa116;
+  background: #fff4df;
 }
 
-.search-button {
-  height: 38px;
-  padding: 0 17px;
-  border: 1px solid var(--cl-accent);
-  border-radius: 7px;
-  color: #fff;
-  background: var(--cl-accent);
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
+.favorite-button.active {
+  color: #ffa116;
 }
 
-.search-button:hover {
-  background: #d86b0d;
+.favorite-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
-.toolbar-count {
-  display: flex;
-  margin-left: auto;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--cl-text-secondary);
-  font-size: 12px;
-}
-
-.toolbar-count strong {
-  color: #27303b;
-  font-size: 16px;
-}
-
-.active-filters {
-  display: flex;
-  padding: 0 18px 13px;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.active-filters > span {
-  color: #7c8593;
-  font-size: 11px;
-}
-
-.active-filters button {
-  padding: 4px 8px;
-  border: 1px solid #eed8c3;
-  border-radius: 5px;
-  color: #7c4618;
-  background: #fff7ef;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.active-filters b {
-  margin-left: 3px;
-  font-weight: 700;
-}
-
-.table-wrap {
-  min-height: 420px;
-  border-top: 1px solid var(--cl-border);
-}
-
-.problem-table {
-  width: 100%;
-  cursor: pointer;
-}
-
-.problem-table :deep(.el-table__row:last-child td.el-table__cell) {
-  border-bottom: 0;
-}
-
-.problem-table :deep(.el-table__inner-wrapper::before) {
-  display: none;
-}
-
-.problem-table :deep(td.el-table__cell) {
-  height: 68px;
-  padding: 9px 0;
-}
-
-.row-number {
-  color: #9aa3af;
-  font-size: 12px;
-}
-
-.problem-cell {
+.folder-picker {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
-.problem-title {
-  width: fit-content;
-  max-width: 100%;
-  overflow: hidden;
-  color: #252b34;
-  font-size: 14px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.problem-title:hover {
-  color: var(--cl-accent-dark);
-}
-
-.problem-subline {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #8a93a0;
-  font-size: 11px;
-}
-
-.problem-subline span + span::before {
-  margin-right: 9px;
-  color: #d4d9df;
-  content: '·';
-}
-
-.difficulty-label {
+.folder-picker > strong {
+  padding: 3px 6px 7px;
+  color: #3f454c;
   font-size: 12px;
   font-weight: 650;
 }
 
-.difficulty-label.easy { color: #16875f; }
-.difficulty-label.medium { color: #b86a0f; }
-.difficulty-label.hard { color: #cd4444; }
-
-.tag-list {
+.folder-picker button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.tag-list span {
-  padding: 3px 7px;
-  border-radius: 4px;
-  color: #5f6876;
-  background: #f2f4f6;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.tag-list .tag-more {
-  color: #8a93a0;
-  background: transparent;
-}
-
-.muted {
-  color: #9aa3af;
-  font-size: 12px;
-}
-
-.row-action {
-  display: inline-flex;
-  padding: 6px 0;
+  min-height: 34px;
+  padding: 0 7px;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   border: 0;
-  color: var(--cl-accent-dark);
+  border-radius: 5px;
+  color: #555c64;
   background: transparent;
-  font-size: 12px;
-  font-weight: 650;
   cursor: pointer;
-}
-
-.row-action span {
-  transition: transform 0.16s ease;
-}
-
-.problem-table :deep(.el-table__row:hover) .row-action span {
-  transform: translateX(3px);
-}
-
-.loading-table {
-  padding: 0 18px;
-}
-
-.loading-row {
-  display: grid;
-  grid-template-columns: 36px minmax(220px, 1fr) 70px 90px;
-  height: 68px;
-  align-items: center;
-  gap: 24px;
-  border-bottom: 1px solid #f0f2f4;
-}
-
-.loading-row div {
-  display: grid;
-  gap: 7px;
-}
-
-.loading-row span {
-  display: block;
-  height: 11px;
-}
-
-.loading-row .number { width: 24px; }
-.loading-row .title { width: min(310px, 80%); }
-.loading-row .subtitle { width: 120px; height: 8px; }
-.loading-row .short { width: 58px; }
-
-.state-panel {
-  display: flex;
-  min-height: 420px;
-  padding: 36px 20px;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  text-align: center;
-}
-
-.state-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 13px;
-  place-items: center;
-  border-radius: 50%;
-  color: #b95800;
-  background: var(--cl-accent-soft);
-  font: 700 18px var(--cl-font-mono);
-}
-
-.state-icon.empty {
-  color: #6e7785;
-  background: #f1f3f5;
-}
-
-.state-panel strong {
-  font-size: 15px;
-}
-
-.state-panel p {
-  max-width: 420px;
-  margin: 6px 0 16px;
-  color: var(--cl-text-secondary);
-  font-size: 13px;
-}
-
-.catalog-footer {
-  display: flex;
-  padding: 14px 18px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-top: 1px solid var(--cl-border);
-  color: var(--cl-text-secondary);
   font-size: 12px;
+  text-align: left;
 }
 
-.mobile-filter-trigger {
-  display: none;
+.folder-picker button:hover { background: #f3f5f7; }
+.folder-picker button i { display: grid; width: 16px; height: 16px; place-items: center; border: 1px solid #cfd4da; border-radius: 4px; color: #fff; font-size: 10px; font-style: normal; }
+.folder-picker button.selected i { border-color: #ffa116; background: #ffa116; }
+.folder-picker button span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-picker button small { color: #9aa0a7; font-size: 10px; }
+.folder-picker .create-folder-option { margin-top: 4px; border-top: 1px solid #eceef1; border-radius: 0; color: var(--cl-action); }
+
+.loading-list { display: grid; gap: 5px; }
+.loading-list > div { display: grid; min-height: 43px; padding: 0 8px; grid-template-columns: 26px 34px minmax(0, 1fr) 120px 50px; align-items: center; gap: 5px; border-radius: 5px; background: #fafafa; }
+.loading-list .dot { width: 8px; height: 8px; justify-self: center; border-radius: 50%; }
+.loading-list .number { width: 22px; height: 10px; }
+.loading-list .title { width: 68%; height: 11px; }
+.loading-list .tag { width: 92px; height: 18px; border-radius: 4px; }
+.loading-list .short { width: 38px; height: 10px; }
+.list-state { display: grid; min-height: 260px; padding: 32px 16px; place-items: center; align-content: center; gap: 8px; border-top: 1px solid #edf0f3; text-align: center; }
+.list-state strong { color: #333; font-size: 14px; }
+.list-state p { margin: 0 0 6px; color: #8c8c8c; font-size: 12px; }
+.list-footer { display: flex; padding: 14px 0 2px; align-items: center; justify-content: space-between; color: #999; font-size: 11px; }
+
+.right-rail { display: grid; gap: 14px; }
+.daily-card, .rail-card { overflow: hidden; border: 1px solid #e6e9ed; border-radius: 8px; background: #fff; }
+.daily-card > header { display: flex; min-height: 43px; padding: 0 14px; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0f3; }
+.daily-card header div { display: flex; align-items: baseline; gap: 8px; }
+.daily-card header strong { color: #333; font-size: 13px; }
+.daily-card header div span { color: #999; font-size: 11px; }
+.daily-mark { color: #ffa116; font-size: 21px; }
+.mini-calendar { display: grid; padding: 10px 13px 9px; grid-template-columns: repeat(7, 1fr); gap: 3px 0; border-bottom: 1px solid #edf0f3; text-align: center; }
+.mini-calendar span { display: grid; height: 25px; place-items: center; color: #555; font-size: 10px; }
+.mini-calendar .weekday { height: 20px; color: #999; }
+.mini-calendar .blank { visibility: hidden; }
+.mini-calendar .today { width: 23px; height: 23px; margin: auto; border-radius: 50%; color: #fff; background: #2cbb5d; font-weight: 700; }
+.daily-body { padding: 15px 15px 15px; }
+.daily-body h2 { margin: 5px 0 7px; color: #303030; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.daily-meta { display: flex; margin-bottom: 12px; flex-wrap: wrap; align-items: center; gap: 5px; }
+.daily-meta > span { display: inline-flex; min-height: 20px; padding: 0 6px; align-items: center; border-radius: 4px; color: #697582; background: #f0f3f6; font-size: 10px; }
+.daily-meta .daily-number { padding-left: 0; color: #444; background: transparent; font-weight: 650; }
+.daily-meta .daily-tag-more { padding: 0 3px; color: #969da6; background: transparent; }
+.daily-alternates { display: grid; margin: -5px 0 12px; padding-top: 8px; gap: 2px; border-top: 1px solid #eef0f3; }
+.daily-alternates > span { margin-bottom: 2px; color: #a0a5ac; font-size: 10px; }
+.daily-body .daily-alternates button { display: flex; width: 100%; height: auto; padding: 4px 0; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-radius: 0; color: #555; background: transparent; cursor: pointer; text-align: left; }
+.daily-body .daily-alternates button:hover { color: var(--cl-action); background: transparent; }
+.daily-alternates b { overflow: hidden; font-size: 11px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.daily-alternates em { flex: 0 0 auto; font-size: 10px; font-style: normal; }
+.daily-alternates em.easy { color: #00af9b; } .daily-alternates em.medium { color: #ffa116; } .daily-alternates em.hard { color: #ef4743; }
+.daily-start { width: 100%; height: 34px; border: 0; border-radius: 6px; color: #fff; background: #262626; cursor: pointer; font-size: 12px; font-weight: 600; }
+.daily-placeholder { padding: 28px 14px; color: #999; font-size: 12px; text-align: center; }
+.rail-card { padding: 13px 10px 9px; }
+.rail-card h2 { margin: 0 5px 8px; color: #333; font-size: 13px; font-weight: 650; }
+.rail-card a { display: grid; min-height: 43px; padding: 5px 6px; align-content: center; border-radius: 5px; }
+.rail-card a:hover { background: #f5f6f8; }
+.rail-card a span { color: #444; font-size: 12px; font-weight: 550; }
+.rail-card a b { color: #999; font-size: 10px; font-weight: 400; }
+
+.mobile-panel { display: flex; min-height: 100%; flex-direction: column; }
+.mobile-panel-brand { padding: 4px 3px 16px; color: #222; font-size: 20px; font-weight: 700; }
+.mobile-panel-nav { display: grid; padding-bottom: 12px; border-bottom: 1px solid #e7e9ec; gap: 3px; }
+.mobile-panel-nav a { display: flex; min-height: 40px; padding: 0 10px; align-items: center; border-radius: 5px; color: #444; font-size: 13px; }
+.mobile-panel-nav a:first-child { color: #222; background: #f0f2f5; font-weight: 650; }
+.mobile-panel-favorites { display: grid; padding: 14px 0 20px; gap: 2px; }
+.mobile-panel-favorites h3 { display: flex; margin: 0 8px 7px; align-items: center; justify-content: space-between; color: #444; font-size: 13px; }
+.mobile-panel-favorites h3 span { color: #999; font-size: 11px; font-weight: 400; }
+.mobile-folder-group { margin-bottom: 8px; }
+.mobile-folder-group h4 { display: flex; margin: 0; padding: 5px 9px; align-items: center; justify-content: space-between; color: #737a82; font-size: 11px; font-weight: 600; }
+.mobile-folder-group h4 span { color: #aaa; font-size: 10px; font-weight: 400; }
+.mobile-panel-favorites a { display: flex; min-height: 36px; padding: 0 9px; align-items: center; gap: 7px; overflow: hidden; border-radius: 5px; color: #60676f; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-panel-favorites a:hover { background: #f3f5f7; }
+.mobile-panel-favorites p { margin: 5px 9px; color: #999; font-size: 11px; }
+.mobile-logout { min-height: 38px; margin-top: auto; border: 1px solid #e1e4e8; border-radius: 6px; color: #df3935; background: #fff; }
+
+@media (max-width: 1280px) {
+  .catalog-shell { grid-template-columns: 230px minmax(0, 1fr); }
+  .catalog-body, .workspace-columns { grid-template-columns: minmax(0, 1fr); }
+  .right-rail { display: none; }
 }
 
-@media (max-width: 820px) {
-  .problem-page {
-    width: min(100% - 28px, 1440px);
-    padding: 20px 0 40px;
-  }
-
-  .catalog-layout {
-    display: block;
-  }
-
-  .mobile-filter-trigger {
-    display: flex;
-    width: 100%;
-    min-height: 42px;
-    margin-bottom: 10px;
-    padding: 0 13px;
-    align-items: center;
-    justify-content: space-between;
-    border: 1px solid var(--cl-border);
-    border-radius: 8px;
-    color: #3f4753;
-    background: #fff;
-    font-size: 13px;
-    font-weight: 650;
-  }
-
-  .mobile-filter-trigger span:last-child {
-    color: var(--cl-text-secondary);
-    font-size: 11px;
-    font-weight: 500;
-  }
-
-  .filter-panel {
-    position: static;
-    display: none;
-    margin-bottom: 12px;
-  }
-
-  .filter-panel.open {
-    display: block;
-  }
-
-  .option-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+@media (max-width: 920px) {
+  .catalog-shell { grid-template-columns: 1fr; }
+  .side-rail { display: none; }
+  .catalog-body { width: min(100% - 28px, 760px); padding-top: 6px; }
+  .catalog-actions { justify-content: space-between; }
+  .mobile-menu-button { display: inline-flex; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; border: 1px solid #e0e3e7; border-radius: 7px; color: #444; background: #fff; }
+  .mobile-menu-button svg { width: 20px; height: 20px; }
+  .mobile-brand { display: inline-block; margin-right: auto; margin-left: 9px; color: #222; font-size: 18px; font-weight: 700; letter-spacing: -0.04em; }
+  .catalog-actions-right { gap: 8px; }
+  .action-user span, .action-user > svg { display: none; }
 }
 
-@media (max-width: 620px) {
-  .catalog-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .search-box {
-    width: 100%;
-  }
-
-  .search-button {
-    flex: 1;
-  }
-
-  .toolbar-count {
-    margin-left: 0;
-  }
-
-  .search-box kbd {
-    display: none;
-  }
-
-  .catalog-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .option-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@media (max-width: 760px) {
+  .problem-tools { flex-wrap: wrap; }
+  .search-box { flex: 1 1 calc(100% - 60px); }
+  .type-select, .difficulty-select, .tag-select { width: calc(33.333% - 6px); flex: 0 0 calc(33.333% - 6px); min-width: 0; }
+  .list-head, .problem-row { grid-template-columns: 20px 30px minmax(0, 1fr) 42px 28px; }
+  .list-head .head-tags, .list-head .head-arrow, .row-tags { display: none; }
+  .row-type { display: none; }
+  .loading-list > div { grid-template-columns: 20px 30px minmax(0, 1fr) 42px; }
+  .loading-list .tag { display: none; }
 }
 </style>

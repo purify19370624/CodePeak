@@ -261,9 +261,16 @@ public class JudgeAdmissionService {
         if (!redisReady()) {
             return;
         }
+        List<JudgeSubmission> active;
         try {
-            List<JudgeSubmission> active = submissionMapper.selectListByQuery(QueryWrapper.create()
+            active = submissionMapper.selectListByQuery(QueryWrapper.create()
                 .in(JudgeSubmission::getStatus, JudgeStatus.PENDING.name(), JudgeStatus.JUDGING.name()));
+        } catch (DataAccessException e) {
+            log.warn("Unable to reconcile judge admission counters because the database is unavailable: {}",
+                e.getMostSpecificCause().getMessage());
+            return;
+        }
+        try {
             Map<String, JudgeSubmission> byTicket = new HashMap<>();
             for (JudgeSubmission task : active) {
                 if (task.getAdmissionTicket() != null) {

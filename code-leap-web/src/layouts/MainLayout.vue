@@ -1,6 +1,6 @@
 <template>
   <div class="app-shell">
-    <header class="topbar">
+    <header v-if="!isCatalog" class="topbar" :class="{ 'workspace-topbar': isWorkspace }">
       <div class="topbar-inner">
         <router-link class="brand" :to="homeTarget" aria-label="CodeLeap 首页">
           <span class="brand-mark" aria-hidden="true">
@@ -13,7 +13,7 @@
           </span>
         </router-link>
 
-        <nav class="desktop-nav" aria-label="主导航">
+        <nav v-if="isAdminWorkspace" class="desktop-nav" aria-label="管理后台导航">
           <router-link
             v-for="item in primaryNav"
             :key="item.key"
@@ -64,13 +64,13 @@
     </header>
 
     <main class="app-main" :class="{ 'workspace-main': isWorkspace }">
-      <router-view v-if="isWorkspace || isCatalog" />
+      <router-view v-if="isWorkspace || isCatalog || isProfile" />
       <div v-else class="standard-content">
         <router-view />
       </div>
     </main>
 
-    <el-drawer v-model="mobileOpen" direction="rtl" size="min(86vw, 330px)" :with-header="false">
+    <el-drawer v-if="!isCatalog" v-model="mobileOpen" direction="rtl" size="min(86vw, 330px)" :with-header="false">
       <div class="mobile-panel">
         <div class="mobile-profile">
           <el-avatar :size="42" :src="store.user?.avatar">{{ userInitial }}</el-avatar>
@@ -115,7 +115,6 @@ const mobileOpen = ref(false)
 
 const userNav = [
   { key: 'problems', label: '题库', to: '/' },
-  { key: 'submissions', label: '提交记录', to: '/submissions' },
   { key: 'coach', label: '错题', to: '/diagnosis' },
   { key: 'analytics', label: '学情分析', to: '/analytics' },
   { key: 'recommendation', label: '推荐', to: '/recommendation' },
@@ -132,6 +131,7 @@ const displayName = computed(() => store.user?.nickname || store.user?.username 
 const userInitial = computed(() => displayName.value.slice(0, 1).toUpperCase())
 const isWorkspace = computed(() => route.name === 'problem-detail')
 const isCatalog = computed(() => route.name === 'problem-list')
+const isProfile = computed(() => route.name === 'profile')
 const isAdminWorkspace = computed(() => store.isAdmin && route.path.startsWith('/admin'))
 const primaryNav = computed(() => isAdminWorkspace.value ? adminNav : userNav)
 const homeTarget = computed(() => store.isAdmin ? '/admin' : '/')
@@ -142,7 +142,6 @@ function isActive(key) {
   if (key === 'admin-tags') return route.name === 'admin-tags'
   if (key === 'admin-users') return route.name === 'admin-users'
   if (key === 'problems') return route.path === '/' || route.path.startsWith('/problems/')
-  if (key === 'submissions') return route.path.startsWith('/submissions')
   if (key === 'coach') return route.path.startsWith('/diagnosis')
   if (key === 'analytics') return route.path.startsWith('/analytics')
   if (key === 'recommendation') return route.path.startsWith('/recommendation')
@@ -197,18 +196,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   z-index: 30;
   top: 0;
   height: var(--cl-header-height);
-  border-bottom: 1px solid rgba(216, 221, 228, 0.9);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #e5e5e5;
+  background: #fff;
 }
 
 .topbar-inner {
   display: flex;
-  width: min(1440px, calc(100% - 48px));
+  width: min(1140px, calc(100% - 48px));
   height: 100%;
   margin: 0 auto;
   align-items: center;
-  gap: 30px;
+  gap: 28px;
+}
+
+.workspace-topbar .topbar-inner {
+  width: calc(100% - 28px);
+  max-width: none;
 }
 
 .brand {
@@ -220,17 +223,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .brand-mark {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   place-items: center;
-  border-radius: 9px;
-  color: #fff;
-  background: var(--cl-accent);
+  border-radius: 0;
+  color: #ffa116;
+  background: transparent;
 }
 
 .brand-mark svg {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
 }
 
 .brand-copy {
@@ -239,10 +242,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .brand-copy strong {
-  color: #20242c;
-  font-size: 17px;
-  font-weight: 760;
-  letter-spacing: -0.035em;
+  color: #262626;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
 }
 
 
@@ -250,7 +253,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   height: 100%;
   align-items: stretch;
-  gap: 4px;
+  gap: 2px;
 }
 
 .nav-link {
@@ -258,9 +261,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: grid;
   padding: 0 13px;
   place-items: center;
-  color: #525c6b;
+  color: #525252;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   transition: color 0.16s ease;
 }
@@ -272,7 +275,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   left: 13px;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--cl-accent);
+  background: #262626;
   content: '';
   opacity: 0;
   transform: scaleX(0.35);
@@ -281,7 +284,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .nav-link:hover,
 .nav-link.active {
-  color: #1f2733;
+  color: #111;
 }
 
 .nav-link.active::after {
@@ -303,18 +306,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   padding: 0 10px;
   align-items: center;
   border: 1px solid var(--cl-border);
-  border-radius: 6px;
-  color: #596372;
-  background: #f8f9fa;
+  border-radius: 8px;
+  color: #4f4f4f;
+  background: #f5f5f5;
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
 }
 
 .workspace-switch:hover {
-  border-color: #d4a16f;
-  color: var(--cl-accent-dark);
-  background: var(--cl-accent-soft);
+  border-color: #d8d8d8;
+  color: #262626;
+  background: #ededed;
 }
 
 .user-trigger,
@@ -329,7 +332,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .user-trigger {
-  gap: 7px;
+  gap: 8px;
 }
 
 .user-name {
@@ -344,7 +347,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .user-trigger svg {
   width: 15px;
   height: 15px;
-  color: #7b8492;
+  color: #737373;
 }
 
 .menu-trigger {
@@ -371,9 +374,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .standard-content {
-  width: min(1240px, calc(100% - 48px));
+  width: min(1140px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 32px 0 56px;
+  padding: 24px 0 56px;
 }
 
 .mobile-panel {
@@ -425,8 +428,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .mobile-nav a.active {
-  color: var(--cl-accent-dark);
-  background: var(--cl-accent-soft);
+  color: #262626;
+  background: #f2f3f4;
 }
 
 .mobile-group {
@@ -475,7 +478,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   }
 
   .topbar-inner {
-    width: min(100% - 28px, 1440px);
+    width: min(100% - 28px, 1140px);
   }
 
   .workspace-main {
@@ -484,7 +487,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   }
 
   .standard-content {
-    width: min(100% - 28px, 1240px);
+    width: min(100% - 28px, 1140px);
     padding: 24px 0 40px;
   }
 }

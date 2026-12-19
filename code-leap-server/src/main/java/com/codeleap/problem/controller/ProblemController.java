@@ -7,13 +7,24 @@ import com.codeleap.common.PageResult;
 import com.codeleap.problem.dto.ProblemDetailVO;
 import com.codeleap.problem.dto.ProblemListVO;
 import com.codeleap.problem.dto.TestCaseVO;
+import com.codeleap.problem.dto.DailyProblemVO;
+import com.codeleap.problem.dto.FavoriteProblemVO;
+import com.codeleap.problem.dto.FavoriteFolderVO;
+import com.codeleap.problem.dto.CreateFavoriteFolderRequest;
 import com.codeleap.problem.entity.KnowledgeTag;
 import com.codeleap.problem.service.ProblemService;
+import com.codeleap.problem.service.DailyProblemService;
+import com.codeleap.problem.service.ProblemFavoriteService;
 import com.codeleap.problem.version.ProblemVersionService;
 
+import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,10 +35,15 @@ public class ProblemController {
 
     private final ProblemService problemService;
     private final ProblemVersionService versionService;
+    private final DailyProblemService dailyProblemService;
+    private final ProblemFavoriteService favoriteService;
 
-    public ProblemController(ProblemService problemService, ProblemVersionService versionService) {
+    public ProblemController(ProblemService problemService, ProblemVersionService versionService,
+                             DailyProblemService dailyProblemService, ProblemFavoriteService favoriteService) {
         this.problemService = problemService;
         this.versionService = versionService;
+        this.dailyProblemService = dailyProblemService;
+        this.favoriteService = favoriteService;
     }
 
     @GetMapping("/list")
@@ -43,6 +59,57 @@ public class ProblemController {
     @GetMapping("/tags")
     public ApiResponse<List<KnowledgeTag>> tags() {
         return ApiResponse.ok(problemService.tags());
+    }
+
+    @GetMapping("/daily")
+    public ApiResponse<DailyProblemVO> daily() {
+        return ApiResponse.ok(dailyProblemService.daily());
+    }
+
+    @GetMapping("/favorites")
+    public ApiResponse<List<FavoriteProblemVO>> favorites(Authentication authentication) {
+        return ApiResponse.ok(favoriteService.list((Long) authentication.getPrincipal()));
+    }
+
+    @GetMapping("/favorite-folders")
+    public ApiResponse<List<FavoriteFolderVO>> favoriteFolders(Authentication authentication) {
+        return ApiResponse.ok(favoriteService.folders((Long) authentication.getPrincipal()));
+    }
+
+    @PostMapping("/favorite-folders")
+    public ApiResponse<FavoriteFolderVO> createFavoriteFolder(
+            Authentication authentication,
+            @Valid @RequestBody CreateFavoriteFolderRequest request) {
+        return ApiResponse.ok(favoriteService.createFolder(
+            (Long) authentication.getPrincipal(), request.name()));
+    }
+
+    @PostMapping("/favorite-folders/{folderId}/problems/{problemId}")
+    public ApiResponse<Boolean> addToFavoriteFolder(Authentication authentication,
+                                                    @PathVariable Long folderId,
+                                                    @PathVariable Long problemId) {
+        favoriteService.addToFolder((Long) authentication.getPrincipal(), folderId, problemId);
+        return ApiResponse.ok(true);
+    }
+
+    @DeleteMapping("/favorite-folders/{folderId}/problems/{problemId}")
+    public ApiResponse<Boolean> removeFromFavoriteFolder(Authentication authentication,
+                                                         @PathVariable Long folderId,
+                                                         @PathVariable Long problemId) {
+        favoriteService.removeFromFolder((Long) authentication.getPrincipal(), folderId, problemId);
+        return ApiResponse.ok(false);
+    }
+
+    @PostMapping("/{id}/favorite")
+    public ApiResponse<Boolean> favorite(Authentication authentication, @PathVariable Long id) {
+        favoriteService.add((Long) authentication.getPrincipal(), id);
+        return ApiResponse.ok(true);
+    }
+
+    @DeleteMapping("/{id}/favorite")
+    public ApiResponse<Boolean> unfavorite(Authentication authentication, @PathVariable Long id) {
+        favoriteService.remove((Long) authentication.getPrincipal(), id);
+        return ApiResponse.ok(false);
     }
 
     @GetMapping("/{id}")

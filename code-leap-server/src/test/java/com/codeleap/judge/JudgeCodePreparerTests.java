@@ -1,6 +1,7 @@
 package com.codeleap.judge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -25,9 +26,19 @@ class JudgeCodePreparerTests {
     }
 
     @Test
-    void leavesCompleteMainUntouched() {
-        String complete = "int main() { return 0; }";
-        assertEquals(complete, JudgeCodePreparer.prepare(JudgeLanguage.CPP, complete, "ignored"));
+    void appendsSystemHarnessAfterUserMainSoConflictingEntrypointsCannotRun() {
+        String template = """
+            #include <bits/stdc++.h>
+            class Solution { public: int add(int a, int b) { return 0; } };
+            /* __CODELEAP_HARNESS_START__ */
+            int main() { return 0; }
+            """;
+        String submitted = "int main() { return 0; }";
+
+        String prepared = JudgeCodePreparer.prepare(JudgeLanguage.CPP, submitted, template);
+
+        assertEquals(2, prepared.lines().filter(line -> line.contains("int main()")).count());
+        assertTrue(prepared.contains("/* __CODELEAP_HARNESS_START__ */\nint main()"));
     }
 
     @Test
@@ -42,5 +53,55 @@ class JudgeCodePreparerTests {
             "impl Solution { pub fn add(a: i64, b: i64) -> i64 { a + b } }", template);
         assertTrue(prepared.startsWith("struct Solution;"));
         assertTrue(prepared.contains("// __CODELEAP_HARNESS_START__\nfn main()"));
+    }
+
+    @Test
+    void detectsEntrypointsAcrossAllFiveLanguages() {
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.CPP,
+            "int main() { return 0; }"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVA,
+            "class Main { public static void main(String[] args) {} }"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.PYTHON,
+            "def main():\n    pass"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.PYTHON,
+            "if __name__ == '__main__':\n    solve()"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.PYTHON,
+            "if '__main__' == __name__:\n    solve()"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.RUST, "fn main() {}"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVASCRIPT,
+            "function main() {}"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVASCRIPT,
+            "const main = () => {};"));
+        assertTrue(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVASCRIPT,
+            "const input = process.stdin.read();"));
+    }
+
+    @Test
+    void ignoresEntrypointTextInCommentsAndStringLiterals() {
+        assertFalse(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.CPP, """
+            // int main() {}
+            class Solution { public: const char* value() { return "int main()"; } };
+            """));
+        assertFalse(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVA, """
+            class Solution {
+                /* public static void main(String[] args) {} */
+                String value() { return "static void main()"; }
+            }
+            """));
+        assertFalse(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.PYTHON,
+            "class Solution:\n"
+                + "    # def main(): pass\n"
+                + "    def value(self):\n"
+                + "        return \"if __name__ == '__main__':\""));
+        assertFalse(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.RUST, """
+            // fn main() {}
+            impl Solution {
+                pub fn text() -> &'static str { r#"fn main() {}"# }
+            }
+            """));
+        assertFalse(JudgeCodePreparer.hasEntrypoint(JudgeLanguage.JAVASCRIPT, """
+            // function main() {}
+            var value = function () { return `const main = () => {}`; };
+            """));
     }
 }

@@ -47,6 +47,9 @@ import org.springframework.test.context.ActiveProfiles;
 @Import(JudgeFlowTests.FakeJudgeConfig.class)
 class JudgeFlowTests {
 
+    private static final String CPP_SOLUTION =
+        "class Solution { public: long long add(long long a, long long b) { return a + b; } };";
+
     @Autowired
     JudgeService judgeService;
     @Autowired
@@ -76,7 +79,7 @@ class JudgeFlowTests {
         createTestCase(problem.getId());
         ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
-        Long id = judgeService.submit(1L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        Long id = judgeService.submit(1L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
 
         long deadline = System.nanoTime() + Duration.ofSeconds(8).toNanos();
         JudgeVO vo = judgeService.get(1L, id);
@@ -95,6 +98,20 @@ class JudgeFlowTests {
         assertThrows(BizException.class, () -> judgeService.get(2L, id));
     }
 
+    @Test
+    void rejectsUserProvidedEntrypointBeforeCreatingSubmission() {
+        Problem problem = createProblem("禁止用户编写入口函数");
+        createTestCase(problem.getId());
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
+
+        BizException error = assertThrows(BizException.class,
+            () -> judgeService.submit(3L,
+                new JudgeSubmitRequest(problem.getId(), "cpp", "int main() { return 0; }")));
+
+        assertTrue(error.getMessage().contains("main"));
+        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM judge_submission", Long.class));
+    }
+
 
     @Test
     void batchesTestCasesAndPersistsEveryCaseResult() throws Exception {
@@ -104,7 +121,7 @@ class JudgeFlowTests {
         }
         ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
-        Long id = judgeService.submit(6L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        Long id = judgeService.submit(6L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
 
         JudgeVO vo = waitUntilFinished(6L, id);
         assertEquals("AC", vo.status());
@@ -124,7 +141,7 @@ class JudgeFlowTests {
             long versionId = ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
 
             Long id = judgeService.submit(9L,
-                new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+                new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
             JudgeVO vo = waitUntilFinished(9L, id);
 
             assertEquals("AC", vo.status());
@@ -150,7 +167,7 @@ class JudgeFlowTests {
         long versionId = ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
         createTestCase(problem.getId(), "9 9", "18");
 
-        Long id = judgeService.submit(5L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        Long id = judgeService.submit(5L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
         JudgeVO vo = waitUntilFinished(5L, id);
 
         assertEquals("AC", vo.status());
@@ -165,7 +182,7 @@ class JudgeFlowTests {
         ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
         judgeClient.failCompileTimes(1);
 
-        Long id = judgeService.submit(7L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        Long id = judgeService.submit(7L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
 
         JudgeVO vo = waitUntilFinished(7L, id);
         assertEquals("AC", vo.status());
@@ -179,7 +196,7 @@ class JudgeFlowTests {
         ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
         judgeClient.failCompileTimes(10);
 
-        Long id = judgeService.submit(9L, new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+        Long id = judgeService.submit(9L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
 
         JudgeVO vo = waitUntilFinished(9L, id);
         assertEquals("SE", vo.status());
@@ -195,14 +212,14 @@ class JudgeFlowTests {
 
         judgeClient.reportResourceUse(101_000_000L, 3072L);
         Long timeId = judgeService.submit(30L,
-            new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+            new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
         JudgeVO timeResult = waitUntilFinished(30L, timeId);
         assertEquals("TLE", timeResult.status());
         assertTrue(timeResult.errorMessage().contains("100 ms"));
 
         judgeClient.reportResourceUse(1_000_000L, 17L * 1024 * 1024);
         Long memoryId = judgeService.submit(31L,
-            new JudgeSubmitRequest(problem.getId(), "cpp", "int main(){}"));
+            new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
         JudgeVO memoryResult = waitUntilFinished(31L, memoryId);
         assertEquals("MLE", memoryResult.status());
         assertTrue(memoryResult.errorMessage().contains("16 MB"));

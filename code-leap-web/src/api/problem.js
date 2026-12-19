@@ -29,6 +29,11 @@ export const getProblem = (id) => cachedRequest(
   () => http.get(`/api/problem/${id}`),
 )
 export const listTags = () => http.get('/api/problem/tags')
+export const getDailyProblem = () => http.get('/api/problem/daily')
+export const listFavoriteFolders = () => http.get('/api/problem/favorite-folders')
+export const createFavoriteFolder = (name) => http.post('/api/problem/favorite-folders', { name })
+export const addFavoriteToFolder = (folderId, problemId) => http.post(`/api/problem/favorite-folders/${folderId}/problems/${problemId}`)
+export const removeFavoriteFromFolder = (folderId, problemId) => http.delete(`/api/problem/favorite-folders/${folderId}/problems/${problemId}`)
 export const listProblemTestCases = (problemId) => cachedRequest(
   testCaseCache,
   testCaseRequests,

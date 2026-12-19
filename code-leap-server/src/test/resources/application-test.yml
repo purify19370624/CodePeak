@@ -54,9 +54,17 @@ problem:
     fulltext-enabled: false
   cache:
     redis-enabled: false
+  daily-recommend:
+    enabled: false
+    redis-enabled: false
 
 learning:
   dashboard-cache:
+    enabled: false
+
+activity:
+  redis-enabled: false
+  archive:
     enabled: false
 
 management:

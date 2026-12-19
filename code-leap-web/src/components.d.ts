@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    ActivityHeatmap: typeof import('./components/ActivityHeatmap.vue')['default']
     AuthShell: typeof import('./components/AuthShell.vue')['default']
     CodeEditor: typeof import('./components/CodeEditor.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
@@ -36,6 +37,7 @@ declare module 'vue' {
     ElInputNumber: typeof import('element-plus/es')['ElInputNumber']
     ElOption: typeof import('element-plus/es')['ElOption']
     ElPagination: typeof import('element-plus/es')['ElPagination']
+    ElPopover: typeof import('element-plus/es')['ElPopover']
     ElRadio: typeof import('element-plus/es')['ElRadio']
     ElRadioGroup: typeof import('element-plus/es')['ElRadioGroup']
     ElRow: typeof import('element-plus/es')['ElRow']
@@ -52,6 +54,7 @@ declare module 'vue' {
     ReferenceAnswerPanel: typeof import('./components/ReferenceAnswerPanel.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SnowfallEffect: typeof import('./components/SnowfallEffect.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

@@ -158,7 +158,12 @@ public class ProblemVersionService {
         Page<ProblemVersion> page = versionMapper.paginate(current, size, query);
         Map<Long, List<TagVO>> tags = tagsByVersionIds(page.getRecords().stream()
             .map(ProblemVersion::getId).toList());
-        return PageResult.of(page, p -> ProblemListVO.of(p,
+        List<Long> problemIds = page.getRecords().stream().map(ProblemVersion::getProblemId).distinct().toList();
+        Map<Long, Integer> problemNumbers = problemIds.isEmpty() ? Map.of()
+            : problemMapper.selectListByIds(problemIds).stream()
+                .filter(problem -> problem.getProblemNo() != null)
+                .collect(Collectors.toMap(Problem::getId, Problem::getProblemNo));
+        return PageResult.of(page, p -> ProblemListVO.of(p, problemNumbers.get(p.getProblemId()),
             tags.getOrDefault(p.getId(), List.of())));
     }
 
@@ -423,7 +428,9 @@ public class ProblemVersionService {
             .stream().map(t -> new TemplateVO(t.getId(), t.getLanguage(),
                 t.getCode())).toList();
         // 提示必须经 LearningService 按有效尝试逐步开放，公开详情不能把完整提示一次带出。
-        return ProblemDetailVO.of(version, versionTags(version.getId()), templates, List.of());
+        Problem problem = problemMapper.selectOneById(version.getProblemId());
+        return ProblemDetailVO.of(version, problem == null ? null : problem.getProblemNo(),
+            versionTags(version.getId()), templates, List.of());
     }
 
     private Problem requirePublishedProblem(Long problemId) {

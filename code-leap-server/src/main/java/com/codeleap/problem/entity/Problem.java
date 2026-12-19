@@ -16,6 +16,7 @@ public class Problem {
 
     @Id(keyType = KeyType.Auto)
     private Long id;
+    private Integer problemNo;
     private String title;
     private Integer difficulty;
     private String problemType;

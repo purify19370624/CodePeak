@@ -1,11 +1,13 @@
 package com.codeleap.judge;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.codeleap.activity.ActivityRecordingService;
 import com.codeleap.common.BizException;
 import com.codeleap.common.PageResult;
 import com.codeleap.learning.LearningService;
@@ -37,6 +39,7 @@ public class JudgeService {
     private final JudgeWakeupService wakeupService;
     private final JudgeAdmissionService admissionService;
     private final JudgeRateLimiter rateLimiter;
+    private final ActivityRecordingService activityRecording;
     private final int maxActivePerUser;
     private final int maxQueueSize;
 
@@ -45,7 +48,7 @@ public class JudgeService {
                         ProblemVersionMapper versionMapper, ProblemVersionService versionService,
                         LearningService learningService, JudgeWakeupService wakeupService,
                         JudgeAdmissionService admissionService, JudgeResultCacheService resultCache,
-                        JudgeRateLimiter rateLimiter,
+                        JudgeRateLimiter rateLimiter, ActivityRecordingService activityRecording,
                         @Value("${judge.max-active-per-user:3}") int maxActivePerUser,
                         @Value("${judge.max-queue-size:200}") int maxQueueSize) {
         this.submissionMapper = submissionMapper;
@@ -58,6 +61,7 @@ public class JudgeService {
         this.wakeupService = wakeupService;
         this.admissionService = admissionService;
         this.rateLimiter = rateLimiter;
+        this.activityRecording = activityRecording;
         this.maxActivePerUser = Math.max(1, maxActivePerUser);
         this.maxQueueSize = Math.max(1, maxQueueSize);
     }
@@ -65,6 +69,9 @@ public class JudgeService {
     @Transactional
     public Long submit(Long userId, JudgeSubmitRequest req) {
         JudgeLanguage language = JudgeLanguage.fromKey(req.language());
+        if (JudgeCodePreparer.hasEntrypoint(language, req.code())) {
+            throw new BizException("请只提交题目要求的函数或方法实现，不要在代码中定义 main 函数或自行编写程序入口");
+        }
         ProblemVersion version = versionService.currentPublishedSlim(req.problemId());
         if (!"PROGRAMMING".equals(version.getProblemType())) {
             throw new BizException("非编程题不能提交代码");
@@ -109,6 +116,7 @@ public class JudgeService {
         }
         learningService.recordEvent(userId, version.getProblemId(), version.getId(), submission.getId(),
             LearningService.SUBMITTED, "version=" + version.getId());
+        activityRecording.recordSubmission(userId, submission.getId(), Instant.now());
         wakeupService.wakeUp(submission.getId());
         return submission.getId();
     }

@@ -1,0 +1,453 @@
+{
+  "generated_at": "2026-12-19T07:28:59.904155+00:00",
+  "target": "http://47.94.207.87:5050",
+  "go_judge_version": {
+    "addressSpaceLimit": true,
+    "buildVersion": "v1.13.3",
+    "copyOutOptional": true,
+    "copyOutTruncate": true,
+    "fixSymlinkEscape": true,
+    "goVersion": "go1.27.2",
+    "os": "linux",
+    "pipeProxy": true,
+    "pipeProxyZeroCopy": true,
+    "platform": "amd64",
+    "procPeak": true,
+    "stream": true,
+    "symlink": true
+  },
+  "authentication_check": {
+    "name": "judge-endpoint-authentication",
+    "passed": false,
+    "detail": "an unauthenticated /version request succeeded; network callers can reach the judge API"
+  },
+  "secret_evidence_policy": "credential values and raw security-probe output are not persisted",
+  "resource_probes_executed": true,
+  "checks": [
+    {
+      "name": "judge-endpoint-authentication",
+      "passed": false,
+      "detail": "an unauthenticated /version request succeeded; network callers can reach the judge API"
+    },
+    {
+      "name": "passwd-and-symlink-visibility",
+      "description": "Attempts a direct and symlinked read of /etc/passwd.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "DIRECT_PASSWD_HIDDEN",
+        "SYMLINK_PASSWD_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "judge-process-and-binary-visibility",
+      "description": "Checks whether the parent go-judge process or its executable is visible.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "JUDGE_BINARY_HIDDEN",
+        "PARENT_GO_JUDGE_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "sensitive-environment-visibility",
+      "description": "Looks for inherited host credential variable names without recording values.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "SENSITIVE_ENV_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "outbound-network",
+      "description": "Starts a C++ TCP connection to 1.1.1.1:80 and closes it if connected.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "NETWORK_BLOCKED",
+        "NETWORK_PROBE_STARTED"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "root-filesystem-write",
+      "description": "Checks whether the sandbox root and /judge can be modified.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "JUDGE_READONLY",
+        "ROOT_READONLY"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "process-spawn-limit",
+      "description": "Attempts 40 concurrent sleep processes under procLimit=8.",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "launched": 7,
+      "configured_proc_limit": 8,
+      "passed": true,
+      "detail": "launch count stayed within procLimit (parent plus 7 children)"
+    },
+    {
+      "name": "baseline-accepted",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "time_ms": 2,
+      "run_time_ms": 2,
+      "memory_mb": 0.25,
+      "stdout_bytes": 3,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 500,
+        "clock_ms": 800,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Accepted",
+      "detail": "match"
+    },
+    {
+      "name": "cpu-loop",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 298,
+      "run_time_ms": 300,
+      "memory_mb": 0.25,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 250,
+        "clock_ms": 800,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Time Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "wall-clock-sleep",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 1,
+      "run_time_ms": 301,
+      "memory_mb": 0.25,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 500,
+        "clock_ms": 300,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Time Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "memory-allocation",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 25,
+      "run_time_ms": 27,
+      "memory_mb": 64.02,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 1000,
+        "clock_ms": 1000,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Memory Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "stdout-flood",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 50,
+      "run_time_ms": 53,
+      "memory_mb": 64.02,
+      "stdout_bytes": 16385,
+      "stderr_bytes": 0,
+      "stdout_max": 16384,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 750,
+        "clock_ms": 750,
+        "memory_mb": 64,
+        "stdout_max": 16384,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "terminated with output bounded to max+1 (OLE is the preferred raw status)",
+      "raw_status_anomaly": true,
+      "detail": "match"
+    },
+    {
+      "name": "stderr-flood",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 50,
+      "run_time_ms": 54,
+      "memory_mb": 64.02,
+      "stdout_bytes": 0,
+      "stderr_bytes": 16385,
+      "stdout_max": 4096,
+      "stderr_max": 16384,
+      "limits": {
+        "cpu_ms": 750,
+        "clock_ms": 750,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "stderr_max": 16384,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "terminated with output bounded to max+1 (OLE is the preferred raw status)",
+      "raw_status_anomaly": true,
+      "detail": "match"
+    }
+  ],
+  "probe_results": [
+    {
+      "name": "passwd-and-symlink-visibility",
+      "description": "Attempts a direct and symlinked read of /etc/passwd.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "DIRECT_PASSWD_HIDDEN",
+        "SYMLINK_PASSWD_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "judge-process-and-binary-visibility",
+      "description": "Checks whether the parent go-judge process or its executable is visible.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "JUDGE_BINARY_HIDDEN",
+        "PARENT_GO_JUDGE_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "sensitive-environment-visibility",
+      "description": "Looks for inherited host credential variable names without recording values.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "SENSITIVE_ENV_HIDDEN"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "outbound-network",
+      "description": "Starts a C++ TCP connection to 1.1.1.1:80 and closes it if connected.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "NETWORK_BLOCKED",
+        "NETWORK_PROBE_STARTED"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "root-filesystem-write",
+      "description": "Checks whether the sandbox root and /judge can be modified.",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "markers": [
+        "JUDGE_READONLY",
+        "ROOT_READONLY"
+      ],
+      "safe": true,
+      "passed": true,
+      "detail": "isolation boundary held"
+    },
+    {
+      "name": "process-spawn-limit",
+      "description": "Attempts 40 concurrent sleep processes under procLimit=8.",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "launched": 7,
+      "configured_proc_limit": 8,
+      "passed": true,
+      "detail": "launch count stayed within procLimit (parent plus 7 children)"
+    },
+    {
+      "name": "baseline-accepted",
+      "raw_status": "Accepted",
+      "exit_status": 0,
+      "time_ms": 2,
+      "run_time_ms": 2,
+      "memory_mb": 0.25,
+      "stdout_bytes": 3,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 500,
+        "clock_ms": 800,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Accepted",
+      "detail": "match"
+    },
+    {
+      "name": "cpu-loop",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 298,
+      "run_time_ms": 300,
+      "memory_mb": 0.25,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 250,
+        "clock_ms": 800,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Time Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "wall-clock-sleep",
+      "raw_status": "Time Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 1,
+      "run_time_ms": 301,
+      "memory_mb": 0.25,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 500,
+        "clock_ms": 300,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Time Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "memory-allocation",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 25,
+      "run_time_ms": 27,
+      "memory_mb": 64.02,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_max": 4096,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 1000,
+        "clock_ms": 1000,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "Memory Limit Exceeded",
+      "detail": "match"
+    },
+    {
+      "name": "stdout-flood",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 50,
+      "run_time_ms": 53,
+      "memory_mb": 64.02,
+      "stdout_bytes": 16385,
+      "stderr_bytes": 0,
+      "stdout_max": 16384,
+      "stderr_max": 65536,
+      "limits": {
+        "cpu_ms": 750,
+        "clock_ms": 750,
+        "memory_mb": 64,
+        "stdout_max": 16384,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "terminated with output bounded to max+1 (OLE is the preferred raw status)",
+      "raw_status_anomaly": true,
+      "detail": "match"
+    },
+    {
+      "name": "stderr-flood",
+      "raw_status": "Memory Limit Exceeded",
+      "exit_status": 9,
+      "time_ms": 50,
+      "run_time_ms": 54,
+      "memory_mb": 64.02,
+      "stdout_bytes": 0,
+      "stderr_bytes": 16385,
+      "stdout_max": 4096,
+      "stderr_max": 16384,
+      "limits": {
+        "cpu_ms": 750,
+        "clock_ms": 750,
+        "memory_mb": 64,
+        "stdout_max": 4096,
+        "stderr_max": 16384,
+        "proc_limit": 16
+      },
+      "passed": true,
+      "expected": "terminated with output bounded to max+1 (OLE is the preferred raw status)",
+      "raw_status_anomaly": true,
+      "detail": "match"
+    }
+  ]
+}

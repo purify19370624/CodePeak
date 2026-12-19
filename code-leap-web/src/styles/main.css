@@ -1,45 +1,47 @@
 :root {
   color-scheme: light;
-  --cl-bg: #f5f6f8;
+  --cl-bg: #f7f8fa;
   --cl-surface: #ffffff;
-  --cl-surface-subtle: #f8f9fb;
-  --cl-text: #1d222b;
-  --cl-text-secondary: #667085;
-  --cl-text-muted: #98a2b3;
-  --cl-border: #e4e7ec;
-  --cl-border-strong: #d0d5dd;
-  --cl-accent: #e97812;
-  --cl-accent-dark: #b95608;
-  --cl-accent-soft: #fff3e8;
-  --cl-success: #16875f;
-  --cl-success-soft: #eaf8f2;
-  --cl-danger: #d54545;
-  --cl-danger-soft: #fff0f0;
-  --cl-header-height: 58px;
+  --cl-surface-subtle: #f7f8fa;
+  --cl-text: #262626;
+  --cl-text-secondary: #595959;
+  --cl-text-muted: #8c8c8c;
+  --cl-border: #e5e5e5;
+  --cl-border-strong: #d8d8d8;
+  --cl-accent: #ffa116;
+  --cl-accent-dark: #b66b00;
+  --cl-accent-soft: #fff6e6;
+  --cl-action: #007aff;
+  --cl-action-dark: #0062cc;
+  --cl-success: #2cbb5d;
+  --cl-success-soft: #eefaf1;
+  --cl-danger: #ef4743;
+  --cl-danger-soft: #fff1f0;
+  --cl-header-height: 50px;
   --cl-radius: 8px;
   --cl-font-sans: 'Segoe UI Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --cl-font-mono: 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
-  --el-color-primary: #e97812;
-  --el-color-primary-light-3: #ef9a4e;
-  --el-color-primary-light-5: #f4b77c;
-  --el-color-primary-light-7: #f8d3ad;
-  --el-color-primary-light-8: #fae0c4;
-  --el-color-primary-light-9: #fdf1e5;
-  --el-color-primary-dark-2: #bd5e0b;
-  --el-color-success: #16875f;
-  --el-color-success-light-9: #eaf8f2;
-  --el-color-danger: #d54545;
-  --el-border-radius-base: 6px;
-  --el-border-color: #dfe3e8;
-  --el-border-color-light: #e9ecf0;
-  --el-border-color-lighter: #f0f2f4;
-  --el-text-color-primary: #1d222b;
-  --el-text-color-regular: #3f4753;
-  --el-text-color-secondary: #667085;
-  --el-fill-color-light: #f5f7f9;
-  --el-fill-color-lighter: #f8f9fb;
-  --el-bg-color-page: #f5f6f8;
+  --el-color-primary: #007aff;
+  --el-color-primary-light-3: #4d9fff;
+  --el-color-primary-light-5: #80bdff;
+  --el-color-primary-light-7: #b3d7ff;
+  --el-color-primary-light-8: #cce6ff;
+  --el-color-primary-light-9: #eef6ff;
+  --el-color-primary-dark-2: #0062cc;
+  --el-color-success: #2cbb5d;
+  --el-color-success-light-9: #eefaf1;
+  --el-color-danger: #ef4743;
+  --el-border-radius-base: 8px;
+  --el-border-color: #dcdfe3;
+  --el-border-color-light: #e8e9eb;
+  --el-border-color-lighter: #f0f0f0;
+  --el-text-color-primary: #262626;
+  --el-text-color-regular: #3f3f3f;
+  --el-text-color-secondary: #737373;
+  --el-fill-color-light: #f7f8fa;
+  --el-fill-color-lighter: #fafafa;
+  --el-bg-color-page: #f7f8fa;
 }
 
 *,
@@ -85,12 +87,12 @@ a {
 }
 
 ::selection {
-  color: #6e2f00;
-  background: #ffd9b8;
+  color: #103d70;
+  background: #cfe6ff;
 }
 
 :focus-visible {
-  outline: 2px solid rgba(233, 120, 18, 0.55);
+  outline: 2px solid rgba(0, 122, 255, 0.55);
   outline-offset: 2px;
 }
 
@@ -106,13 +108,13 @@ a {
 }
 
 .el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
-  border-color: var(--cl-accent);
-  background: var(--cl-accent);
+  border-color: var(--cl-action);
+  background: var(--cl-action);
 }
 
 .el-button--primary:not(.is-plain):not(.is-text):not(.is-link):hover {
-  border-color: #d86b0d;
-  background: #d86b0d;
+  border-color: var(--cl-action-dark);
+  background: var(--cl-action-dark);
 }
 
 .el-input__wrapper,
@@ -139,7 +141,7 @@ a {
 
 .el-table {
   --el-table-header-bg-color: #f8f9fb;
-  --el-table-row-hover-bg-color: #fff8f1;
+  --el-table-row-hover-bg-color: #f7f8fa;
   --el-table-border-color: #edf0f3;
   --el-table-header-text-color: #5e6776;
   --el-table-text-color: #29303b;

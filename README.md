@@ -98,6 +98,32 @@ cd code-leap-web && npm install && npm run dev
 
 项目直接连接已有 MySQL 实例，结构升级和数据修复由开发或运维人员连接目标数据库执行。Spring Boot 启动时不自动执行 DDL；当前数据库已包含题目版本、学习闭环、诊断字段和判题准入票据等结构。后续正式发布仍必须通过五语言参考解验题。
 
+## 提交日历与活动归档
+
+提交成功后，事务提交回调会把当天活动写入 Redis，并通过同一个 Lua 脚本投递 Redis Streams 消息，避免出现“计数成功但消息丢失”的半成功状态。Redis 数据按用户和自然月分 Key：默认使用 Hash `HINCRBY` 计次；设置 `ACTIVITY_MODE=bitmap` 后改用 Bitmap `SETBIT` 做签到。月度 Key 保留 24 个月，过期时间固定在月初后 24 个月。
+
+`ActivityArchiveConsumer` 使用 Redis Streams 消费组按批读取消息，每批在一个 MySQL 事务里写幂等事件日志和日聚合；提交失败的消息留在 Pending 列表重试，闲置消息可由其他实例接管。事件日志以 `submission:{id}` 为主键，因此数据库已提交但还没来得及 `XACK` 的消息重放时也不会重复累计。
+
+`GET /api/activity/heatmap` 固定拼接结束日所在月及之前月份，共覆盖 13 个自然月，返回恰好 365 天的 `days` 数组，以及总提交次数、提交天数、当前连续天数、最长连续天数和单日峰值。Redis 缺失的月份会一次查询 MySQL 归档并回灌到 Redis；Redis 不可用时仍可从 MySQL 返回热力图。
+
+上线前先执行 [docs/sql/2026-12-19-user-activity.sql](docs/sql/2026-12-19-user-activity.sql)。脚本会从现有 `judge_submission` 幂等补齐历史事件和日聚合，首次打开热力图时再按缺失月份回灌 Redis。相关配置项均带默认值：`ACTIVITY_MODE`、`ACTIVITY_RETENTION_MONTHS`、`ACTIVITY_ZONE`、`ACTIVITY_ARCHIVE_ENABLED`、`ACTIVITY_ARCHIVE_BATCH_SIZE` 和 `ACTIVITY_ARCHIVE_POLL_INTERVAL_MS`。
+
+## 每日推荐
+
+每日凌晨 `00:05` 的定时任务会使用 `SET NX EX` 获取按日期隔离的 Redis 分布式锁。抢到锁的实例先把昨天的判题提交按题聚合到 MySQL `daily_stats`，再计算今天推荐上限 `N` 并 upsert 到 `daily_recommend_config`，最后把当天配置和已发布题池写入 Redis，TTL 为 25 小时。数据库写入与 Redis 刷新相互独立：Redis 刷新失败不会丢失已提交的 MySQL 配置。
+
+正常情况下目标推荐量为 `ceil(昨日提交总数 / 20)`，再按 `30%` 的权重与前一日 `N` 做指数平滑，并限制在 `1–5`。昨日提交为零时使用默认量 `1` 进入冷启动随机；聚合数据不完整时保留上一份有效配置。在线接口 `GET /api/problem/daily` 优先只读 Redis，缓存缺失才读取 MySQL 当日配置与候选池，仍缺失则沿用最近一份配置，最高回退到默认配置。抽样使用当天日期作为种子，因此同一天所有实例返回稳定结果。
+
+上线前执行 [docs/sql/2026-12-19-daily-recommendation.sql](docs/sql/2026-12-19-daily-recommendation.sql)。推荐任务参数可通过 `DAILY_RECOMMEND_CRON`、`DAILY_RECOMMEND_DEFAULT_LIMIT`、`DAILY_RECOMMEND_MIN_LIMIT`、`DAILY_RECOMMEND_MAX_LIMIT`、`DAILY_RECOMMEND_VOLUME_PER_SLOT`、`DAILY_RECOMMEND_SMOOTHING_FACTOR` 和 `DAILY_RECOMMEND_CACHE_TTL` 覆盖。
+
+## 我的题单
+
+用户可从题库列表的星标按钮把当前已发布题目加入一个或多个收藏夹。收藏夹和题目关联分别持久化到 MySQL `problem_favorite_folder`、`problem_favorite_item`；新用户首次访问会自动创建“默认收藏夹”，旧版 `user_problem_favorite` 数据会迁移到默认收藏夹。收藏夹接口为 `GET/POST /api/problem/favorite-folders`，题目归入或移出收藏夹使用 `POST/DELETE /api/problem/favorite-folders/{folderId}/problems/{problemId}`。上线前依次执行 [2026-12-19-problem-favorites.sql](docs/sql/2026-12-19-problem-favorites.sql) 和 [2026-12-20-favorite-folders.sql](docs/sql/2026-12-20-favorite-folders.sql)。
+
+## 题号
+
+页面展示的业务题号来自 `problem.problem_no`，与数据库主键 `problem.id` 分离。旧题库按稳定顺序生成 `1..N`，后续新建题目自动取下一个题号；列表、详情、每日一题和收藏夹统一使用该字段。存量环境执行 [docs/sql/2026-12-20-problem-number.sql](docs/sql/2026-12-20-problem-number.sql)。
+
 ## 题目版本与学习闭环
 
 - `problem` 及关联的模板、测试点、提示和参考答案表是管理员工作副本。新建或编辑只修改草稿，不会直接改变公开题库。

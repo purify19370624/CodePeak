@@ -119,11 +119,39 @@ problem:
   cache:
     redis-enabled: ${PROBLEM_CACHE_REDIS_ENABLED:true}
     ttl: ${PROBLEM_CACHE_TTL:10m}
+  daily-recommend:
+    enabled: ${DAILY_RECOMMEND_ENABLED:true}
+    redis-enabled: ${DAILY_RECOMMEND_REDIS_ENABLED:true}
+    cron: ${DAILY_RECOMMEND_CRON:0 5 0 * * *}
+    zone: ${DAILY_RECOMMEND_ZONE:Asia/Shanghai}
+    lock-ttl: ${DAILY_RECOMMEND_LOCK_TTL:5m}
+    cache-ttl: ${DAILY_RECOMMEND_CACHE_TTL:25h}
+    default-limit: ${DAILY_RECOMMEND_DEFAULT_LIMIT:1}
+    min-limit: ${DAILY_RECOMMEND_MIN_LIMIT:1}
+    max-limit: ${DAILY_RECOMMEND_MAX_LIMIT:5}
+    volume-per-slot: ${DAILY_RECOMMEND_VOLUME_PER_SLOT:20}
+    smoothing-factor: ${DAILY_RECOMMEND_SMOOTHING_FACTOR:0.3}
 
 learning:
   dashboard-cache:
     enabled: ${LEARNING_DASHBOARD_CACHE_ENABLED:true}
     ttl: ${LEARNING_DASHBOARD_CACHE_TTL:45s}
+
+activity:
+  # hash: 每月 Hash 计次；bitmap: 每月 Bitmap 签到（有提交记为 1）
+  mode: ${ACTIVITY_MODE:hash}
+  redis-enabled: ${ACTIVITY_REDIS_ENABLED:true}
+  retention-months: ${ACTIVITY_RETENTION_MONTHS:24}
+  zone: ${ACTIVITY_ZONE:Asia/Shanghai}
+  archive:
+    enabled: ${ACTIVITY_ARCHIVE_ENABLED:true}
+    stream-key: ${ACTIVITY_STREAM_KEY:codeleap:activity:archive:events}
+    group: ${ACTIVITY_ARCHIVE_GROUP:codeleap-archive}
+    consumer-name: ${ACTIVITY_ARCHIVE_CONSUMER:}
+    batch-size: ${ACTIVITY_ARCHIVE_BATCH_SIZE:200}
+    poll-interval-ms: ${ACTIVITY_ARCHIVE_POLL_INTERVAL_MS:500}
+    claim-idle-ms: ${ACTIVITY_ARCHIVE_CLAIM_IDLE_MS:120000}
+    max-stream-length: ${ACTIVITY_STREAM_MAX_LENGTH:200000}
 
 management:
   endpoints:
