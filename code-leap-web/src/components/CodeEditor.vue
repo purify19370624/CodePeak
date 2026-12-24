@@ -5,8 +5,43 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup } from 'codemirror'
-import { Compartment, EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { indentLess, indentMore } from '@codemirror/commands'
+import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
+
+const appEditorTheme = EditorView.theme({
+  '&': {
+    color: 'var(--cl-text)',
+    backgroundColor: 'var(--cl-surface)',
+  },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-content': { caretColor: 'var(--cl-accent)' },
+  '.cm-gutters': {
+    color: 'var(--cl-text-muted)',
+    backgroundColor: 'var(--cl-surface-subtle)',
+    borderRight: '1px solid var(--cl-border)',
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--cl-code-active, rgba(0, 0, 0, 0.035))' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--cl-surface-subtle)' },
+  '.cm-tooltip, .cm-panels': {
+    color: 'var(--cl-text)',
+    backgroundColor: 'var(--el-bg-color-overlay)',
+    borderColor: 'var(--cl-border)',
+  },
+})
+
+const appHighlightStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword, tags.operatorKeyword], color: 'var(--cl-code-keyword)' },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'var(--cl-code-string)' },
+  { tag: [tags.number, tags.bool, tags.atom, tags.null], color: 'var(--cl-code-number)' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'var(--cl-code-comment)', fontStyle: 'italic' },
+  { tag: [tags.definition(tags.variableName), tags.function(tags.variableName)], color: 'var(--cl-code-definition)' },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: 'var(--cl-code-type)' },
+  { tag: [tags.operator, tags.punctuation, tags.meta], color: 'var(--cl-code-operator)' },
+  { tag: tags.invalid, color: 'var(--cl-danger)' },
+])
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -18,6 +53,17 @@ const host = ref(null)
 const languageSlot = new Compartment()
 let view = null
 let languageRequest = 0
+
+function indentSelectionOrInsertSpaces(editorView) {
+  if (editorView.state.selection.ranges.some((range) => !range.empty)) {
+    return indentMore(editorView)
+  }
+  editorView.dispatch(
+    editorView.state.replaceSelection('    '),
+    { scrollIntoView: true, userEvent: 'input.indent' },
+  )
+  return true
+}
 
 async function loadLanguage(name) {
   if (name === 'java') return (await import('@codemirror/lang-java')).java()
@@ -41,6 +87,14 @@ onMounted(() => {
       doc: props.modelValue,
       extensions: [
         basicSetup,
+        appEditorTheme,
+        syntaxHighlighting(appHighlightStyle),
+        indentUnit.of('    '),
+        EditorState.tabSize.of(4),
+        Prec.highest(keymap.of([
+          { key: 'Tab', run: indentSelectionOrInsertSpaces },
+          { key: 'Shift-Tab', run: indentLess },
+        ])),
         languageSlot.of([]),
         EditorView.contentAttributes.of({ 'aria-label': '代码编辑器', spellcheck: 'false' }),
         EditorView.updateListener.of((update) => {

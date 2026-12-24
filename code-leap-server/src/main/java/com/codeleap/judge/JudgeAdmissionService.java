@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.codeleap.common.BizException;
+import com.codeleap.common.RedisKeyCleanup;
 import com.mybatisflex.core.query.QueryWrapper;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -157,6 +158,35 @@ public class JudgeAdmissionService {
         this.maxSubmissionsPerMinute = Math.max(1, maxSubmissionsPerMinute);
         this.maxActivePerUser = Math.max(1, maxActivePerUser);
         this.maxQueueSize = Math.max(1, maxQueueSize);
+    }
+
+    /** Removes reservations, queue entries, tickets, and rate-limit counters for a deleted user. */
+    public void purgeUser(Long userId, List<String> knownTicketIds) {
+        if (!redisEnabled || redisTemplate == null || userId == null) {
+            return;
+        }
+        try {
+            Set<String> ticketIds = new LinkedHashSet<>();
+            if (knownTicketIds != null) {
+                ticketIds.addAll(knownTicketIds);
+            }
+            Set<String> activeTickets = redisTemplate.opsForZSet().range(activeKey(userId), 0, -1);
+            if (activeTickets != null) {
+                ticketIds.addAll(activeTickets);
+            }
+            for (String ticketId : ticketIds) {
+                if (ticketId == null || ticketId.isBlank()) {
+                    continue;
+                }
+                redisTemplate.opsForZSet().remove(PENDING_KEY, ticketId);
+                redisTemplate.opsForZSet().remove(ACTIVE_KEY, ticketId);
+                redisTemplate.delete(List.of(ticketKey(ticketId), ownerKey(ticketId), tombstoneKey(ticketId)));
+            }
+            redisTemplate.delete(activeKey(userId));
+            RedisKeyCleanup.deleteByPattern(redisTemplate, PREFIX + "rate:" + userId + ":*");
+        } catch (DataAccessException e) {
+            redisUnavailable(e);
+        }
     }
 
     /** 返回 null 表示 Redis 当前不可用，调用方应回退数据库准入。拒绝请求会直接抛出 429。 */

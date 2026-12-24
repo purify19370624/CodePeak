@@ -15,8 +15,10 @@ public interface ActivityArchiveMapper {
     @Insert("""
         INSERT IGNORE INTO user_activity_event
             (event_id, user_id, activity_date, delta, occurred_at, create_time)
-        VALUES
-            (#{eventId}, #{userId}, #{activityDate}, #{delta}, #{occurredAt}, CURRENT_TIMESTAMP)
+        SELECT #{eventId}, #{userId}, #{activityDate}, #{delta}, #{occurredAt}, CURRENT_TIMESTAMP
+          FROM sys_user
+         WHERE id = #{userId}
+           AND deleted = 0
         """)
     int insertEventIfAbsent(@Param("eventId") String eventId,
                             @Param("userId") long userId,
@@ -46,6 +48,9 @@ public interface ActivityArchiveMapper {
                                             @Param("startDate") LocalDate startDate,
                                             @Param("endDate") LocalDate endDate);
 
+    @Select("SELECT YEAR(create_time) FROM sys_user WHERE id = #{userId} AND deleted = 0")
+    Integer selectUserRegistrationYear(@Param("userId") long userId);
+
     /**
      * Compatibility path for deployments where the archive DDL has not been applied yet.
      * The long-term source remains user_activity_daily; this keeps the profile usable during rollout.
@@ -62,4 +67,5 @@ public interface ActivityArchiveMapper {
     List<ActivityDailyRow> selectSubmissionDailyRange(@Param("userId") long userId,
                                                       @Param("startDate") LocalDate startDate,
                                                       @Param("endDateExclusive") LocalDate endDateExclusive);
+
 }

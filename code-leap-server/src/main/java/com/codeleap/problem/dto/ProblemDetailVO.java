@@ -13,6 +13,7 @@ public record ProblemDetailVO(
     String title,
     Integer difficulty,
     String type,
+    String skillCategory,
     String description,
     String inputDesc,
     String outputDesc,
@@ -33,7 +34,7 @@ public record ProblemDetailVO(
 
     public static ProblemDetailVO of(Problem p, List<TagVO> tags, List<TemplateVO> templates, List<String> hints) {
         return new ProblemDetailVO(p.getId(), p.getProblemNo(), p.getTitle(), p.getDifficulty(), p.getProblemType(),
-            p.getDescription(), p.getInputDesc(), p.getOutputDesc(), p.getSampleInput(), p.getSampleOutput(),
+            p.getSkillCategory(), p.getDescription(), p.getInputDesc(), p.getOutputDesc(), p.getSampleInput(), p.getSampleOutput(),
             p.getTimeComplexity(), p.getSpaceComplexity(), p.getTimeLimitMs(), p.getMemoryLimitMb(),
             p.getCreateTime(), p.getUpdateTime(), tags, templates, hints, p.getPublishedVersionId(), null);
     }
@@ -41,7 +42,7 @@ public record ProblemDetailVO(
     public static ProblemDetailVO of(ProblemVersion p, Integer problemNo, List<TagVO> tags, List<TemplateVO> templates,
                                      List<String> hints) {
         return new ProblemDetailVO(p.getProblemId(), problemNo, p.getTitle(), p.getDifficulty(), p.getProblemType(),
-            p.getDescription(), p.getInputDesc(), p.getOutputDesc(), p.getSampleInput(), p.getSampleOutput(),
+            p.getSkillCategory(), p.getDescription(), p.getInputDesc(), p.getOutputDesc(), p.getSampleInput(), p.getSampleOutput(),
             p.getTimeComplexity(), p.getSpaceComplexity(), p.getTimeLimitMs(), p.getMemoryLimitMb(),
             p.getCreateTime(), p.getPublishedAt(), tags, templates, hints, p.getId(), p.getVersionNo());
     }

@@ -14,6 +14,9 @@ public record ProblemSolutionSummaryVO(
     String authorName,
     String authorAvatar,
     LocalDateTime createTime,
-    boolean mine
+    boolean mine,
+    long viewCount,
+    long likeCount,
+    boolean liked
 ) {
 }

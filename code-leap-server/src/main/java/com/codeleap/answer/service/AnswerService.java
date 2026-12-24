@@ -1,6 +1,7 @@
 package com.codeleap.answer.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,8 @@ import com.codeleap.answer.entity.ProblemReferenceSolution;
 import com.codeleap.answer.mapper.ProblemAnswerMapper;
 import com.codeleap.answer.mapper.ProblemReferenceSolutionMapper;
 import com.codeleap.common.BizException;
+import com.codeleap.judge.JudgeCodePreparer;
+import com.codeleap.judge.JudgeLanguage;
 import com.codeleap.judge.JudgeSubmission;
 import com.codeleap.judge.JudgeSubmissionMapper;
 import com.codeleap.learning.LearningService;
@@ -60,7 +63,7 @@ public class AnswerService {
         AnswerAccessVO access = learningService.access(userId, problemId);
         if (!access.unlocked()) {
             throw new BizException(HttpStatus.FORBIDDEN,
-                "先完成两次未通过尝试（其中至少一次能够运行）或直接通过本题，再查看完整参考答案");
+                "先提交一次代码，提交后即可查看完整参考答案");
         }
         ProblemVersion version = versionService.currentPublished(problemId);
         Map<String, String> solutions = versionService.publishedSolutions(version.getId());
@@ -86,6 +89,11 @@ public class AnswerService {
             throw new BizException("参考答案不能为空");
         }
         Map<String, String> cleanedSolutions = cleanSolutions(solutions);
+        Map<String, String> storedSolutions = new LinkedHashMap<>();
+        for (ProblemReferenceSolution stored : solutionMapper.selectListByQuery(QueryWrapper.create()
+                .eq(ProblemReferenceSolution::getProblemId, problemId))) {
+            storedSolutions.put(stored.getLanguage(), stored.getCode());
+        }
         LocalDateTime now = LocalDateTime.now();
         ProblemAnswer existing = answerMapper.selectOneById(problemId);
         if (existing == null) {
@@ -101,14 +109,18 @@ public class AnswerService {
             answerMapper.update(existing);
         }
         solutionMapper.deleteByQuery(QueryWrapper.create().eq(ProblemReferenceSolution::getProblemId, problemId));
+        List<ProblemReferenceSolution> replacementSolutions = new ArrayList<>(cleanedSolutions.size());
         for (Map.Entry<String, String> entry : cleanedSolutions.entrySet()) {
             ProblemReferenceSolution solution = new ProblemReferenceSolution();
             solution.setProblemId(problemId);
             solution.setLanguage(entry.getKey());
-            solution.setCode(entry.getValue());
+            solution.setCode(preserveHarness(entry.getKey(), entry.getValue(), storedSolutions.get(entry.getKey())));
             solution.setVerified(0);
             solution.setUpdateTime(now);
-            solutionMapper.insertSelective(solution);
+            replacementSolutions.add(solution);
+        }
+        if (!replacementSolutions.isEmpty()) {
+            solutionMapper.insertBatch(replacementSolutions);
         }
     }
 
@@ -133,7 +145,7 @@ public class AnswerService {
         for (ProblemReferenceSolution solution : solutionMapper.selectListByQuery(QueryWrapper.create()
                 .eq(ProblemReferenceSolution::getProblemId, problemId)
                 .orderBy(ProblemReferenceSolution::getId, true))) {
-            found.put(solution.getLanguage(), solution.getCode());
+            found.put(solution.getLanguage(), displayCode(solution.getLanguage(), solution.getCode()));
         }
         if (found.size() != LANGUAGES.size() || LANGUAGES.stream().anyMatch(language -> !StringUtils.hasText(found.get(language)))) {
             throw new BizException(HttpStatus.NOT_FOUND, "该题的五语言参考答案尚未配置完整");
@@ -151,5 +163,30 @@ public class AnswerService {
             cleaned.put(language, code);
         }
         return cleaned;
+    }
+
+    private static String displayCode(String language, String code) {
+        try {
+            return JudgeCodePreparer.stripHarness(JudgeLanguage.fromKey(language), code);
+        } catch (RuntimeException ignored) {
+            return code;
+        }
+    }
+
+    private static String preserveHarness(String language, String newCode, String oldCode) {
+        if (!StringUtils.hasText(oldCode) || !StringUtils.hasText(newCode)) {
+            return newCode;
+        }
+        try {
+            JudgeLanguage judgeLanguage = JudgeLanguage.fromKey(language);
+            if (JudgeCodePreparer.hasHarness(judgeLanguage, newCode)
+                || !JudgeCodePreparer.hasHarness(judgeLanguage, oldCode)) {
+                return newCode;
+            }
+            String marker = judgeLanguage.harnessMarker();
+            return newCode.stripTrailing() + "\n\n" + oldCode.substring(oldCode.indexOf(marker));
+        } catch (RuntimeException ignored) {
+            return newCode;
+        }
     }
 }

@@ -20,6 +20,7 @@ public class Problem {
     private String title;
     private Integer difficulty;
     private String problemType;
+    private String skillCategory;
     private String description;
     private String inputDesc;
     private String outputDesc;
@@ -32,6 +33,8 @@ public class Problem {
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private Long publishedVersionId;
+    /** 工作副本内容版本；异步发布据此阻止排队后的修改被执行任务意外发布。 */
+    private Long contentRevision;
     @Column(isLogicDelete = true)
     private Integer deleted;
 }

@@ -1,15 +1,5 @@
 <template>
   <div class="admin-dashboard">
-    <header class="page-heading">
-      <div>
-        <h2 class="page-title">管理后台</h2>
-        <p class="page-description">管理题目、知识点和用户权限。</p>
-      </div>
-      <router-link to="/admin/problems">
-        <el-button type="primary">新建题目</el-button>
-      </router-link>
-    </header>
-
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="dashboard-alert" />
 
     <section class="admin-metrics" aria-label="后台数据概览">
@@ -51,7 +41,7 @@
         <div class="section-index mono">03</div>
         <div>
           <h3>用户管理</h3>
-          <p>搜索用户，设置账号状态，并分配普通用户或管理员角色。</p>
+          <p>搜索用户，设置账号状态，并管理普通用户角色。</p>
         </div>
         <router-link to="/admin/users">进入用户管理 →</router-link>
       </article>

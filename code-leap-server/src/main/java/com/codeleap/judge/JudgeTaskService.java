@@ -8,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -20,6 +19,8 @@ import com.codeleap.problem.entity.ProblemTestCase;
 import com.codeleap.problem.mapper.ProblemMapper;
 import com.codeleap.problem.mapper.ProblemTestCaseMapper;
 import com.codeleap.problem.version.ProblemVersion;
+import com.codeleap.problem.version.ProblemVersionReferenceSolution;
+import com.codeleap.problem.version.ProblemVersionReferenceSolutionMapper;
 import com.codeleap.problem.version.ProblemVersionMapper;
 import com.codeleap.problem.version.ProblemVersionTestCase;
 import com.codeleap.problem.version.ProblemVersionTestCaseMapper;
@@ -53,6 +54,7 @@ public class JudgeTaskService {
     private final ProblemTestCaseMapper testCaseMapper;
     private final ProblemVersionMapper versionMapper;
     private final ProblemVersionTestCaseMapper versionTestCaseMapper;
+    private final ProblemVersionReferenceSolutionMapper versionSolutionMapper;
     private final JudgeCaseResultMapper caseResultMapper;
     private final GoJudgeClient goJudgeClient;
     private final FullTemplateCatalog fullTemplateCatalog;
@@ -64,7 +66,7 @@ public class JudgeTaskService {
     private final JudgeAdmissionService admissionService;
     private final JudgeDiagnosisSchema diagnosisSchema;
     private final MeterRegistry meterRegistry;
-    private final Semaphore slots;
+    private final JudgeCapacityLimiter capacityLimiter;
     private final ExecutorService executor;
     private final AtomicInteger threadNo = new AtomicInteger();
     private final ConcurrentHashMap.KeySetView<Long, Boolean> activeTasks = ConcurrentHashMap.newKeySet();
@@ -79,6 +81,7 @@ public class JudgeTaskService {
     public JudgeTaskService(JudgeSubmissionMapper submissionMapper, ProblemMapper problemMapper,
                             ProblemTestCaseMapper testCaseMapper, ProblemVersionMapper versionMapper,
                             ProblemVersionTestCaseMapper versionTestCaseMapper, GoJudgeClient goJudgeClient,
+                            ProblemVersionReferenceSolutionMapper versionSolutionMapper,
                             FullTemplateCatalog fullTemplateCatalog,
                             JudgeCaseResultMapper caseResultMapper, JudgeResultHandler resultHandler,
                             LearningDiagnosisService diagnosisService,
@@ -88,6 +91,7 @@ public class JudgeTaskService {
                             JudgeAdmissionService admissionService,
                             JudgeDiagnosisSchema diagnosisSchema,
                             MeterRegistry meterRegistry,
+                            JudgeCapacityLimiter capacityLimiter,
                             @Value("${judge.worker.concurrency:${judge.parallelism:2}}") int parallelism,
                             @Value("${judge.max-attempts:3}") int maxAttempts,
                             @Value("${judge.lease-seconds:180}") long leaseSeconds,
@@ -98,6 +102,7 @@ public class JudgeTaskService {
         this.testCaseMapper = testCaseMapper;
         this.versionMapper = versionMapper;
         this.versionTestCaseMapper = versionTestCaseMapper;
+        this.versionSolutionMapper = versionSolutionMapper;
         this.caseResultMapper = caseResultMapper;
         this.goJudgeClient = goJudgeClient;
         this.fullTemplateCatalog = fullTemplateCatalog;
@@ -109,8 +114,8 @@ public class JudgeTaskService {
         this.admissionService = admissionService;
         this.diagnosisSchema = diagnosisSchema;
         this.meterRegistry = meterRegistry;
+        this.capacityLimiter = capacityLimiter;
         int workers = Math.max(1, parallelism);
-        this.slots = new Semaphore(workers);
         this.maxAttempts = Math.max(1, maxAttempts);
         this.leaseDuration = Duration.ofSeconds(Math.max(30, leaseSeconds));
         this.retryBackoffSeconds = Math.max(1, retryBackoffSeconds);
@@ -141,23 +146,23 @@ public class JudgeTaskService {
         if (shuttingDown.get()) {
             return;
         }
-        while (slots.tryAcquire()) {
+        while (capacityLimiter.tryAcquire()) {
             JudgeSubmission task;
             try {
                 task = claim();
             } catch (Exception e) {
-                slots.release();
+                capacityLimiter.release();
                 log.error("领取判题任务失败", e);
                 return;
             }
             if (task == null) {
-                slots.release();
+                capacityLimiter.release();
                 return;
             }
             try {
                 executor.execute(() -> runTask(task));
             } catch (RejectedExecutionException e) {
-                slots.release();
+                capacityLimiter.release();
                 releaseAfterFailure(task, "判题服务正在停止，任务等待重新领取");
                 return;
             }
@@ -174,7 +179,7 @@ public class JudgeTaskService {
                 .description("单次判题尝试耗时")
                 .register(meterRegistry));
             activeTasks.remove(task.getId());
-            slots.release();
+            capacityLimiter.release();
         }
     }
 
@@ -284,7 +289,7 @@ public class JudgeTaskService {
             int timeLimitMs = language.effectiveTimeLimitMs(limit(target.timeLimitMs(), 1000));
             int memoryLimitMb = language.effectiveMemoryLimitMb(limit(target.memoryLimitMb(), 256));
             String sourceCode = JudgeCodePreparer.prepare(language, task.getCode(),
-                fullTemplateCatalog.completeTemplate(target.problemId(), language.key()));
+                completeTemplate(target, language));
             GoJudgeClient.Result compile = goJudgeClient.compile(language, sourceCode);
             if (resultHandler.isSandboxError(compile.status())) {
                 throw new RetryableJudgeException("判题服务编译阶段异常");
@@ -354,6 +359,18 @@ public class JudgeTaskService {
     }
 
     /** 新提交固定读取版本快照；历史无版本提交保留工作副本回退，便于无损迁移。 */
+    private String completeTemplate(JudgeTarget target, JudgeLanguage language) {
+        String template = fullTemplateCatalog.completeTemplate(target.problemId(), language.key());
+        if (template != null || target.versionId() == null) {
+            return template;
+        }
+        ProblemVersionReferenceSolution solution = versionSolutionMapper.selectOneByQuery(QueryWrapper.create()
+            .eq(ProblemVersionReferenceSolution::getVersionId, target.versionId())
+            .eq(ProblemVersionReferenceSolution::getLanguage, language.key()));
+        return solution != null && JudgeCodePreparer.hasHarness(language, solution.getCode())
+            ? solution.getCode() : null;
+    }
+
     private JudgeTarget judgeTarget(JudgeSubmission task) {
         if (task.getProblemVersionId() != null) {
             ProblemVersion version = versionMapper.selectOneById(task.getProblemVersionId());
@@ -364,7 +381,8 @@ public class JudgeTaskService {
                     .eq(ProblemVersionTestCase::getVersionId, version.getId())
                     .orderBy(ProblemVersionTestCase::getCaseNo, true))
                 .stream().map(item -> new RunCase(item.getInput(), item.getOutput())).toList();
-            return new JudgeTarget(version.getProblemId(), version.getTimeLimitMs(), version.getMemoryLimitMb(), cases);
+            return new JudgeTarget(version.getProblemId(), version.getId(), version.getTimeLimitMs(),
+                version.getMemoryLimitMb(), cases);
         }
         Problem problem = problemMapper.selectOneById(task.getProblemId());
         if (problem == null) {
@@ -374,7 +392,8 @@ public class JudgeTaskService {
                 .eq(ProblemTestCase::getProblemId, problem.getId())
                 .orderBy(ProblemTestCase::getId, true))
             .stream().map(item -> new RunCase(item.getInput(), item.getOutput())).toList();
-        return new JudgeTarget(problem.getId(), problem.getTimeLimitMs(), problem.getMemoryLimitMb(), cases);
+        return new JudgeTarget(problem.getId(), problem.getPublishedVersionId(), problem.getTimeLimitMs(),
+            problem.getMemoryLimitMb(), cases);
     }
 
     private void releaseAfterFailure(JudgeSubmission task, String message) {
@@ -560,6 +579,7 @@ public class JudgeTaskService {
     private record RunCase(String input, String output) {
     }
 
-    private record JudgeTarget(Long problemId, Integer timeLimitMs, Integer memoryLimitMb, List<RunCase> cases) {
+    private record JudgeTarget(Long problemId, Long versionId, Integer timeLimitMs, Integer memoryLimitMb,
+                               List<RunCase> cases) {
     }
 }

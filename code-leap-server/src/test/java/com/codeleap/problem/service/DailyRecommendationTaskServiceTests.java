@@ -34,7 +34,7 @@ class DailyRecommendationTaskServiceTests {
     void aggregatesYesterdayAndSmoothsTodayLimit() {
         DailyRecommendationMapper mapper = mock(DailyRecommendationMapper.class);
         when(mapper.countSubmissions(START, END)).thenReturn(100L);
-        when(mapper.selectProblemStats(START, END)).thenReturn(List.of(stat(1L, 70, 20), stat(2L, 30, 12)));
+        when(mapper.selectProblemStats(START, END)).thenReturn(List.of(stat(1L, 30, 12), stat(2L, 70, 20)));
         when(mapper.selectPreviousConfig(TODAY)).thenReturn(previous(1, TODAY.minusDays(1)));
         DailyRecommendationTaskService service = service(mapper);
 
@@ -42,11 +42,12 @@ class DailyRecommendationTaskServiceTests {
 
         // raw target = ceil(100 / 20) = 5; smoothed = round(1 * 0.7 + 5 * 0.3) = 2
         assertThat(plan.config().limitN()).isEqualTo(2);
-        assertThat(plan.config().algorithmMode()).isEqualTo(DailyProblemVO.VOLUME_SMOOTHED);
+        assertThat(plan.config().algorithmMode()).isEqualTo(DailyProblemVO.YESTERDAY_TOP);
         assertThat(plan.config().yesterdaySubmissions()).isEqualTo(100);
-        verify(mapper).upsertDailyStat(TODAY.minusDays(1), 1L, 70, 20);
-        verify(mapper).upsertDailyStat(TODAY.minusDays(1), 2L, 30, 12);
-        verify(mapper).upsertConfig(TODAY, 2, 100, DailyProblemVO.VOLUME_SMOOTHED,
+        assertThat(plan.candidates()).extracting(DailyProblemRow::getId).containsExactly(2L, 1L);
+        verify(mapper).upsertDailyStat(TODAY.minusDays(1), 1L, 30, 12);
+        verify(mapper).upsertDailyStat(TODAY.minusDays(1), 2L, 70, 20);
+        verify(mapper).upsertConfig(TODAY, 2, 100, DailyProblemVO.YESTERDAY_TOP,
             1, TODAY.minusDays(1), 2);
     }
 

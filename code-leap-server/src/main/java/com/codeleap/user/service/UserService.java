@@ -14,7 +14,9 @@ import com.codeleap.common.PageResult;
 import com.codeleap.security.JwtService;
 import com.codeleap.security.AuthCacheService;
 import com.codeleap.user.dto.AssignRolesRequest;
+import com.codeleap.user.dto.ChangeEmailRequest;
 import com.codeleap.user.dto.ChangePasswordRequest;
+import com.codeleap.user.dto.EmailChangeTicketVO;
 import com.codeleap.user.dto.EmailCodePurpose;
 import com.codeleap.user.dto.EmailCodeRequest;
 import com.codeleap.user.dto.LoginRequest;
@@ -23,6 +25,7 @@ import com.codeleap.user.dto.RegisterRequest;
 import com.codeleap.user.dto.ResetPasswordRequest;
 import com.codeleap.user.dto.UpdateProfileRequest;
 import com.codeleap.user.dto.UserVO;
+import com.codeleap.user.dto.VerifyEmailChangeRequest;
 import com.codeleap.user.entity.SysRole;
 import com.codeleap.user.entity.SysUser;
 import com.codeleap.user.entity.SysUserRole;
@@ -59,13 +62,15 @@ public class UserService {
     private final AuthCacheService authCache;
     private final AvatarStorageService avatarStorage;
     private final EmailVerificationService emailVerification;
+    private final UserDeletionService userDeletion;
     private final String dummyPasswordHash;
 
     public UserService(SysUserMapper userMapper, SysRoleMapper roleMapper, SysUserRoleMapper userRoleMapper,
                        PasswordEncoder passwordEncoder, JwtService jwtService,
                        LoginRateLimiter loginRateLimiter, UserSessionService sessionService,
                        AuthCacheService authCache, AvatarStorageService avatarStorage,
-                       EmailVerificationService emailVerification) {
+                       EmailVerificationService emailVerification,
+                       UserDeletionService userDeletion) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -76,6 +81,7 @@ public class UserService {
         this.authCache = authCache;
         this.avatarStorage = avatarStorage;
         this.emailVerification = emailVerification;
+        this.userDeletion = userDeletion;
         // 用户不存在时也执行一次 BCrypt，避免通过响应耗时判断账号是否存在。
         this.dummyPasswordHash = passwordEncoder.encode("codeleap-login-timing-placeholder");
     }
@@ -112,8 +118,49 @@ public class UserService {
         return UserVO.of(userMapper.selectOneById(user.getId()), List.of(ROLE_USER));
     }
 
-    public void sendEmailCode(EmailCodeRequest req) {
+    public void sendEmailCode(EmailCodeRequest req, Long authenticatedUserId) {
         String email = emailVerification.normalizeEmail(req.email());
+        if (req.purpose() == EmailCodePurpose.CHANGE_EMAIL) {
+            if (authenticatedUserId == null) {
+                throw new BizException(HttpStatus.UNAUTHORIZED, "请先登录");
+            }
+            SysUser current = require(authenticatedUserId);
+            if (!StringUtils.hasText(current.getEmail())) {
+                throw new BizException("当前账号未绑定邮箱，无法更换邮箱");
+            }
+            String currentEmail = emailVerification.normalizeEmail(current.getEmail());
+            if (StringUtils.hasText(req.changeToken())) {
+                emailVerification.requireEmailChangeTicket(req.changeToken(), authenticatedUserId, currentEmail);
+                if (email.equals(currentEmail)) {
+                    throw new BizException("新邮箱不能与当前邮箱相同");
+                }
+                if (findByEmail(email) != null) {
+                    throw new BizException("该邮箱已注册");
+                }
+            } else if (!email.equals(currentEmail)) {
+                throw new BizException("请先验证原邮箱");
+            }
+            emailVerification.sendCode(email, req.purpose());
+            return;
+        }
+        if (req.purpose() == EmailCodePurpose.CHANGE_PASSWORD) {
+            if (authenticatedUserId == null) {
+                throw new BizException(HttpStatus.UNAUTHORIZED, "请先登录");
+            }
+            SysUser current = require(authenticatedUserId);
+            if (!StringUtils.hasText(current.getEmail())) {
+                throw new BizException("当前账号未绑定邮箱，无法修改密码");
+            }
+            if (!email.equals(emailVerification.normalizeEmail(current.getEmail()))) {
+                throw new BizException("验证码邮箱必须与当前账号绑定邮箱一致");
+            }
+            if (!StringUtils.hasText(req.oldPassword())
+                || !passwordEncoder.matches(req.oldPassword(), current.getPassword())) {
+                throw new BizException("原密码不正确");
+            }
+            emailVerification.sendCode(email, req.purpose());
+            return;
+        }
         SysUser user = findByEmail(email);
         if (req.purpose() == EmailCodePurpose.REGISTER) {
             if (user != null) {
@@ -124,6 +171,50 @@ public class UserService {
             return;
         }
         emailVerification.sendCode(email, req.purpose());
+    }
+
+    public EmailChangeTicketVO verifyEmailChange(VerifyEmailChangeRequest req) {
+        Long id = currentId();
+        SysUser user = require(id);
+        if (!StringUtils.hasText(user.getEmail())) {
+            throw new BizException("当前账号未绑定邮箱，无法更换邮箱");
+        }
+        String currentEmail = emailVerification.normalizeEmail(user.getEmail());
+        emailVerification.verifyAndConsume(currentEmail, EmailCodePurpose.CHANGE_EMAIL, req.code());
+        return new EmailChangeTicketVO(emailVerification.issueEmailChangeTicket(id, currentEmail));
+    }
+
+    @Transactional
+    public UserVO changeEmail(ChangeEmailRequest req) {
+        Long id = currentId();
+        SysUser user = require(id);
+        if (!StringUtils.hasText(user.getEmail())) {
+            throw new BizException("当前账号未绑定邮箱，无法更换邮箱");
+        }
+        String currentEmail = emailVerification.normalizeEmail(user.getEmail());
+        String newEmail = emailVerification.normalizeEmail(req.newEmail());
+        emailVerification.requireEmailChangeTicket(req.ticket(), id, currentEmail);
+        if (newEmail.equals(currentEmail)) {
+            throw new BizException("新邮箱不能与当前邮箱相同");
+        }
+        if (findByEmail(newEmail) != null) {
+            throw new BizException("该邮箱已注册");
+        }
+        emailVerification.verifyAndConsume(newEmail, EmailCodePurpose.CHANGE_EMAIL, req.code());
+        SysUser update = FlexUpdates.entity(SysUser.class,
+            changes -> changes.set(SysUser::getEmail, newEmail, true));
+        try {
+            int updated = userMapper.updateByQuery(update, true, QueryWrapper.create()
+                .eq(SysUser::getId, id)
+                .eq(SysUser::getEmail, currentEmail));
+            if (updated != 1) {
+                throw new BizException("当前邮箱已发生变化，请重新验证原邮箱");
+            }
+        } catch (DuplicateKeyException e) {
+            throw new BizException("该邮箱已注册");
+        }
+        emailVerification.consumeEmailChangeTicket(req.ticket());
+        return UserVO.of(require(id), userRoleMapper.selectRoleCodes(id));
     }
 
     public LoginSession login(LoginRequest req, String clientIp, String userAgent) {
@@ -233,13 +324,18 @@ public class UserService {
         return UserVO.of(require(id), userRoleMapper.selectRoleCodes(id));
     }
 
-    /** PUT 语义：请求里这 4 个字段整体替换，不传等于清空。 */
+    /** PUT 语义：请求里这些资料字段整体替换，不传等于清空。 */
     public UserVO updateProfile(UpdateProfileRequest req) {
         Long id = currentId();
         try {
             SysUser update = FlexUpdates.entity(SysUser.class, changes -> changes
                 .set(SysUser::getNickname, blankToNull(req.nickname()), true)
-                .set(SysUser::getEmail, blankToNull(req.email()), true)
+                .set(SysUser::getSignature, blankToNull(req.signature()), true)
+                .set(SysUser::getLocation, blankToNull(req.location()), true)
+                .set(SysUser::getBirthday, req.birthday(), true)
+                .set(SysUser::getWorkExperience, blankToNull(req.workExperience()), true)
+                .set(SysUser::getEducationExperience, blankToNull(req.educationExperience()), true)
+                .set(SysUser::getSkillTags, blankToNull(req.skillTags()), true)
                 .set(SysUser::getGender, req.gender() == null ? 0 : req.gender(), true));
             userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
         } catch (DuplicateKeyException e) {
@@ -289,6 +385,11 @@ public class UserService {
         if (passwordEncoder.matches(req.newPassword(), user.getPassword())) {
             throw new BizException("新密码不能与原密码相同");
         }
+        if (!StringUtils.hasText(user.getEmail())) {
+            throw new BizException("当前账号未绑定邮箱，无法修改密码");
+        }
+        emailVerification.verifyAndConsume(
+            user.getEmail(), EmailCodePurpose.CHANGE_PASSWORD, req.code());
         SysUser update = FlexUpdates.entity(SysUser.class,
             changes -> changes.set(SysUser::getPassword, passwordEncoder.encode(req.newPassword()), true));
         userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, id));
@@ -323,6 +424,9 @@ public class UserService {
         if (targetId.equals(currentId()) && status == 1) {
             throw new BizException("不能禁用自己");
         }
+        if (userRoleMapper.selectRoleCodes(targetId).contains(ROLE_ADMIN)) {
+            throw new BizException("不能修改管理员账号状态");
+        }
         SysUser update = FlexUpdates.entity(SysUser.class,
             changes -> changes.set(SysUser::getStatus, status, true));
         userMapper.updateByQuery(update, true, QueryWrapper.create().eq(SysUser::getId, targetId));
@@ -342,6 +446,9 @@ public class UserService {
         if (targetId.equals(currentId()) && roles.stream().noneMatch(r -> ROLE_ADMIN.equals(r.getRoleCode()))) {
             throw new BizException("不能取消自己的管理员角色");
         }
+        if (!targetId.equals(currentId()) && codes.contains(ROLE_ADMIN)) {
+            throw new BizException("不能给其他用户分配管理员角色");
+        }
         userRoleMapper.deleteByQuery(QueryWrapper.create().eq(SysUserRole::getUserId, targetId));
         for (SysRole role : roles) {
             SysUserRole link = new SysUserRole();
@@ -354,6 +461,10 @@ public class UserService {
 
     public List<SysRole> roles() {
         return roleMapper.selectListByQuery(QueryWrapper.create().orderBy(SysRole::getId, true));
+    }
+
+    public void deleteUser(Long targetId) {
+        userDeletion.delete(targetId, currentId());
     }
 
     private SysUser findLoginAccount(String account) {

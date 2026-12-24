@@ -40,13 +40,6 @@ public interface ProblemFavoriteMapper {
     List<FavoriteFolderItemRow> selectFolderItems(@Param("userId") long userId);
 
     @Select("""
-        SELECT COUNT(*)
-          FROM problem_favorite_folder
-         WHERE user_id = #{userId}
-        """)
-    int countFolders(@Param("userId") long userId);
-
-    @Select("""
         SELECT id, name
           FROM problem_favorite_folder
          WHERE user_id = #{userId}
@@ -54,6 +47,15 @@ public interface ProblemFavoriteMapper {
         """)
     FavoriteFolderSummaryRow selectFolderByName(@Param("userId") long userId,
                                                 @Param("name") String name);
+
+    @Select("""
+        SELECT id, name
+          FROM problem_favorite_folder
+         WHERE user_id = #{userId}
+           AND id = #{folderId}
+        """)
+    FavoriteFolderSummaryRow selectOwnedFolder(@Param("userId") long userId,
+                                               @Param("folderId") long folderId);
 
     @Select("""
         SELECT COUNT(*)
@@ -93,6 +95,20 @@ public interface ProblemFavoriteMapper {
            AND problem_id = #{problemId}
         """)
     int deleteProblemEverywhere(@Param("userId") long userId, @Param("problemId") long problemId);
+
+    @Delete("""
+        DELETE FROM problem_favorite_item
+         WHERE user_id = #{userId}
+           AND folder_id = #{folderId}
+        """)
+    int deleteFolderItems(@Param("userId") long userId, @Param("folderId") long folderId);
+
+    @Delete("""
+        DELETE FROM problem_favorite_folder
+         WHERE user_id = #{userId}
+           AND id = #{folderId}
+        """)
+    int deleteFolder(@Param("userId") long userId, @Param("folderId") long folderId);
 
     @Select("""
         SELECT COUNT(*)

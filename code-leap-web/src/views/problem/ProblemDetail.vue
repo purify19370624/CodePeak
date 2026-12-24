@@ -98,7 +98,6 @@
               <span class="difficulty-pill" :class="difficultyTone">{{ difficultyOf(problem.difficulty).label }}</span>
             </div>
             <div class="problem-meta">
-              <span>{{ typeLabel(problem.type) }}</span>
               <span>时间限制 {{ problem.timeLimitMs }} ms</span>
               <span>内存限制 {{ problem.memoryLimitMb }} MB</span>
             </div>
@@ -127,9 +126,6 @@
             <section class="statement-section">
               <div class="section-heading">
                 <h3>示例</h3>
-                <span v-if="problem.timeComplexity || problem.spaceComplexity">
-                  参考复杂度 {{ problem.timeComplexity || '未标注' }} · {{ problem.spaceComplexity || '未标注' }}
-                </span>
               </div>
               <div class="sample-grid">
                 <div>
@@ -143,10 +139,59 @@
               </div>
             </section>
 
+            <section
+              v-if="problem.timeComplexity || problem.spaceComplexity"
+              class="statement-section complexity-section"
+            >
+              <div class="section-heading">
+                <h3>复杂度</h3>
+              </div>
+              <div class="complexity-grid">
+                <div class="complexity-card">
+                  <span>时间复杂度</span>
+                  <strong>{{ problem.timeComplexity || '未标注' }}</strong>
+                </div>
+                <div class="complexity-card">
+                  <span>空间复杂度</span>
+                  <strong>{{ problem.spaceComplexity || '未标注' }}</strong>
+                </div>
+              </div>
+            </section>
+
+            <section class="statement-section hint-section">
+              <div class="section-heading hint-heading">
+                <h3>解题提示</h3>
+              </div>
+              <div class="hint-accordion" role="list" aria-label="解题提示">
+                <div
+                  v-for="level in hintLevels"
+                  :key="level"
+                  class="hint-item"
+                  :class="{ expanded: isHintExpanded(level) }"
+                  role="listitem"
+                >
+                  <button
+                    type="button"
+                    class="hint-item-toggle"
+                    :aria-expanded="isHintExpanded(level)"
+                    @click="toggleHint(level)"
+                  >
+                    <svg class="hint-bulb" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.8.6-1.2 1.4-1.2 2.2H9.7c0-.8-.4-1.6-1.2-2.2Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="hint-item-title">提示 {{ level }}</span>
+                    <svg class="hint-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="m5.5 7.5 4.5 5 4.5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                  <div v-if="isHintExpanded(level)" class="hint-item-content">{{ hintTexts[level - 1] }}</div>
+                </div>
+              </div>
+            </section>
+
             <section v-if="testCases.length" class="statement-section testcase-section">
               <div class="section-heading testcase-heading">
                 <h3>测试点</h3>
-                <span>共 {{ testCases.length }} 个，点击展开查看输入与期望输出</span>
               </div>
               <div class="testcase-list">
                 <div v-for="(item, index) in testCases" :key="item.id ?? index" class="testcase-item">
@@ -157,7 +202,6 @@
                     @click="toggleTestCase(index + 1)"
                   >
                     <span class="testcase-title">测试点 #{{ index + 1 }}</span>
-                    <span class="testcase-size">输入 {{ (item.input || '').length }} 字符 · 输出 {{ (item.output || '').length }} 字符</span>
                     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
@@ -192,47 +236,46 @@
         </div>
 
         <div v-else id="problem-history-panel" class="pane-scroll detail-tab-pane history-tab-pane" role="tabpanel" aria-labelledby="problem-history-tab">
-          <header class="detail-pane-heading history-pane-heading">
-            <div>
-              <span>提交记录</span>
-              <h2>{{ problem.title }}</h2>
-              <p>这里显示你在这道题下的提交结果。</p>
-            </div>
-            <router-link :to="{ name: 'submission-history', query: { problemId: problem.id } }" class="history-all-link">
-              查看全部
-              <span aria-hidden="true">→</span>
-            </router-link>
-          </header>
+          <div v-if="selectedHistorySubmissionId" class="submission-inline-detail">
+            <button class="submission-history-back" type="button" @click="selectedHistorySubmissionId = null">
+              <span aria-hidden="true">←</span>
+              返回提交记录
+            </button>
+            <InlineJudgeResult :submission-id="selectedHistorySubmissionId" />
+          </div>
 
-          <div v-if="problemHistoryLoading" class="submission-history-loading" aria-label="正在加载提交记录">
-            <span v-for="item in 5" :key="item" />
-          </div>
-          <div v-else-if="problemHistoryError" class="submission-history-state">
-            <strong>提交记录加载失败</strong>
-            <p>{{ problemHistoryError }}</p>
-            <button type="button" @click="loadProblemHistory">重新加载</button>
-          </div>
-          <div v-else-if="problemSubmissions.length" class="submission-history-list">
-            <router-link
-              v-for="item in problemSubmissions"
-              :key="item.id"
-              :to="`/submissions/${item.id}`"
-              class="submission-history-row"
-            >
-              <span class="submission-status" :class="submissionStatusTone(item.status)">{{ submissionStatusLabel(item.status) }}</span>
-              <div>
-                <strong>{{ item.problemTitle || `题目 #${item.problemId}` }}</strong>
-                <span>提交 #{{ item.id }}</span>
-              </div>
-              <span class="submission-language">{{ languageLabel(item.language) }}</span>
-              <time>{{ formatSubmissionTime(item.createTime) }}</time>
-              <b aria-hidden="true">›</b>
-            </router-link>
-          </div>
-          <div v-else class="submission-history-state">
-            <strong>还没有提交记录</strong>
-            <p>在右侧编辑器中完成代码并提交后，结果会显示在这里。</p>
-          </div>
+          <template v-else>
+            <div v-if="problemHistoryLoading" class="submission-history-loading" aria-label="正在加载提交记录">
+              <span v-for="item in 5" :key="item" />
+            </div>
+            <div v-else-if="problemHistoryError" class="submission-history-state">
+              <strong>提交记录加载失败</strong>
+              <p>{{ problemHistoryError }}</p>
+              <button type="button" @click="loadProblemHistory">重新加载</button>
+            </div>
+            <div v-else-if="problemSubmissions.length" class="submission-history-list">
+              <button
+                v-for="item in problemSubmissions"
+                :key="item.id"
+                type="button"
+                class="submission-history-row"
+                @click="selectedHistorySubmissionId = item.id"
+              >
+                <span class="submission-status" :class="submissionStatusTone(item.status)">{{ submissionStatusLabel(item.status) }}</span>
+                <div>
+                  <strong>{{ item.problemTitle || `题目 #${item.problemId}` }}</strong>
+                  <span>提交 #{{ item.id }}</span>
+                </div>
+                <span class="submission-language">{{ languageLabel(item.language) }}</span>
+                <time>{{ formatSubmissionTime(item.createTime) }}</time>
+                <b aria-hidden="true">›</b>
+              </button>
+            </div>
+            <div v-else class="submission-history-state">
+              <strong>还没有提交记录</strong>
+              <p>在右侧编辑器中完成代码并提交后，结果会显示在这里。</p>
+            </div>
+          </template>
         </div>
       </section>
 
@@ -333,9 +376,10 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, 
 import { useRoute } from 'vue-router'
 import { getProblem, listProblemTestCases } from '../../api/problem'
 import { getJudgeHistory, submitJudge } from '../../api/judge'
+import { recordLearningHint } from '../../api/learning'
 import InlineJudgeResult from '../../components/InlineJudgeResult.vue'
 import ReferenceAnswerPanel from '../../components/ReferenceAnswerPanel.vue'
-import { DEFAULT_CODE_TEMPLATES, JUDGE_LANGUAGES, difficultyOf, languageLabel, stripGeneratedHarness, typeLabel } from '../../utils/problem'
+import { DEFAULT_CODE_TEMPLATES, JUDGE_LANGUAGES, difficultyOf, languageLabel, stripGeneratedHarness } from '../../utils/problem'
 import { useUserStore } from '../../stores/user'
 
 const route = useRoute()
@@ -357,12 +401,26 @@ const activeLanguage = ref('cpp')
 const latestSubmissionId = ref(null)
 const inlineResultHost = ref(null)
 const referenceAnswerPanel = ref(null)
+const expandedHintLevels = ref([])
 const workspaceRef = ref(null)
 const solutionPaneRef = ref(null)
 const testCases = ref([])
 const expandedTestCases = ref([])
 const activeDetailTab = ref('description')
+const DEFAULT_HINTS = [
+  '先结合题目描述和示例手动推演一遍，确认输入、输出和边界条件。',
+  '把题目拆成输入、状态、转移和输出四个部分，逐项检查是否有遗漏。',
+  '先实现最小可行思路，再用样例和边界数据逐步验证。',
+]
+const hintTexts = computed(() => {
+  const authored = (problem.value?.hints || [])
+    .map((hint) => String(hint || '').trim())
+    .filter(Boolean)
+  return authored.length ? authored : DEFAULT_HINTS
+})
+const hintLevels = computed(() => hintTexts.value.map((_, index) => index + 1))
 const problemSubmissions = ref([])
+const selectedHistorySubmissionId = ref(null)
 const problemHistoryLoading = ref(false)
 const problemHistoryLoaded = ref(false)
 const problemHistoryError = ref('')
@@ -398,6 +456,7 @@ const hasDraft = computed(() => {
 const draftHint = computed(() => (hasDraft.value ? '草稿已保存' : '自动保存草稿'))
 
 function selectDetailTab(tab) {
+  if (tab !== 'history') selectedHistorySubmissionId.value = null
   activeDetailTab.value = tab
   if (tab === 'history' && !problemHistoryLoaded.value && !problemHistoryLoading.value) {
     loadProblemHistory()
@@ -708,12 +767,30 @@ function keepResultRatioWithinBounds() {
   resultRatio.value = Math.round(clampResultRatio(resultRatio.value) * 10) / 10
 }
 
+function isHintExpanded(level) {
+  return expandedHintLevels.value.includes(level)
+}
+
+function toggleHint(level) {
+  if (isHintExpanded(level)) {
+    expandedHintLevels.value = expandedHintLevels.value.filter((item) => item !== level)
+    return
+  }
+  if (!expandedHintLevels.value.includes(level)) {
+    expandedHintLevels.value = [...expandedHintLevels.value, level]
+  }
+  if (problem.value?.id != null) {
+    void recordLearningHint(problem.value.id, level).catch(() => {})
+  }
+}
+
 async function loadProblem(id) {
   const currentRequest = ++problemRequest
   loading.value = true
   if (!problem.value || String(problem.value.id) !== String(id)) problem.value = null
   testCases.value = []
   expandedTestCases.value = []
+  expandedHintLevels.value = []
   latestSubmissionId.value = null
   void loadCodeEditor()
   const casesRequest = listProblemTestCases(id)
@@ -748,6 +825,7 @@ async function loadProblem(id) {
 watch(() => route.params.id, (id) => {
   problemHistoryRequest += 1
   activeDetailTab.value = 'description'
+  selectedHistorySubmissionId.value = null
   problemSubmissions.value = []
   problemHistoryLoading.value = false
   problemHistoryLoaded.value = false
@@ -1039,14 +1117,19 @@ onUnmounted(() => {
 
 .submission-history-row {
   display: grid;
+  width: 100%;
   min-height: 58px;
   padding: 0 12px;
   grid-template-columns: 88px minmax(0, 1fr) auto 88px 12px;
   align-items: center;
   gap: 10px;
   border-radius: 6px;
+  border: 0;
   color: #30363d;
   background: #f7f8fa;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
   transition: background-color 0.16s ease;
 }
 
@@ -1129,6 +1212,30 @@ onUnmounted(() => {
   background: #fff;
   cursor: pointer;
   font-size: 12px;
+}
+
+.submission-inline-detail {
+  margin-top: 18px;
+}
+
+.submission-history-back {
+  display: inline-flex;
+  height: 32px;
+  padding: 0 9px;
+  margin-bottom: 12px;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 6px;
+  color: #667381;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.submission-history-back:hover {
+  color: #252c34;
+  background: #f1f3f5;
 }
 
 .statement-head {
@@ -1279,6 +1386,37 @@ onUnmounted(() => {
   word-break: break-word;
 }
 
+.complexity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.complexity-card {
+  display: flex;
+  min-height: 54px;
+  padding: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #dfe6ee;
+  border-radius: 7px;
+  background: #f7f9fc;
+}
+
+.complexity-card span {
+  color: #6f7a88;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.complexity-card strong {
+  color: #243243;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .testcase-list {
   overflow: hidden;
   border: 1px solid var(--cl-border);
@@ -1294,7 +1432,7 @@ onUnmounted(() => {
   width: 100%;
   min-height: 46px;
   padding: 0 13px;
-  grid-template-columns: minmax(92px, auto) 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   border: 0;
@@ -1313,14 +1451,10 @@ onUnmounted(() => {
   font-weight: 650;
 }
 
-.testcase-size {
-  color: #8a93a0;
-  font-size: 11px;
-}
-
 .testcase-toggle svg {
   width: 17px;
   height: 17px;
+  justify-self: end;
   color: #8a93a0;
   transition: transform 0.16s ease;
 }
@@ -1335,6 +1469,63 @@ onUnmounted(() => {
 
 .testcase-content pre {
   max-height: 300px;
+}
+
+.hint-accordion {
+  border-top: 1px solid #e7eaee;
+}
+
+.hint-item {
+  border-bottom: 1px solid #e7eaee;
+}
+
+.hint-item-toggle {
+  display: grid;
+  width: 100%;
+  padding: 14px 2px 12px;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 24px minmax(0, 1fr) 22px;
+  border: 0;
+  color: #2f3742;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.hint-item-toggle:hover {
+  color: #1f5f9e;
+}
+
+.hint-bulb {
+  width: 19px;
+  height: 19px;
+  color: #2f3742;
+}
+
+.hint-item-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.hint-chevron {
+  width: 18px;
+  height: 18px;
+  justify-self: end;
+  color: #8e97a5;
+  transition: transform 0.16s ease;
+}
+
+.hint-item.expanded .hint-chevron {
+  transform: rotate(180deg);
+}
+
+.hint-item-content {
+  padding: 0 24px 16px 36px;
+  color: #3d4652;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
 }
 
 .learning-zone {
@@ -1769,6 +1960,7 @@ onUnmounted(() => {
 
   .io-grid,
   .sample-grid,
+  .complexity-grid,
   .testcase-content {
     grid-template-columns: 1fr;
   }
@@ -1783,11 +1975,6 @@ onUnmounted(() => {
     grid-template-columns: 1fr auto;
     padding-top: 10px;
     padding-bottom: 10px;
-  }
-
-  .testcase-size {
-    grid-column: 1;
-    grid-row: 2;
   }
 
   .testcase-toggle svg {

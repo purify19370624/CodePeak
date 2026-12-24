@@ -20,7 +20,7 @@ export function useEmailCode(purpose) {
     timer = null
   }
 
-  async function requestCode(rawEmail) {
+  async function requestCode(rawEmail, extra = {}) {
     const email = (rawEmail || '').trim().toLowerCase()
     if (!EMAIL_PATTERN.test(email)) {
       ElMessage.warning('请输入正确的邮箱地址')
@@ -28,14 +28,21 @@ export function useEmailCode(purpose) {
     }
     sending.value = true
     try {
-      await sendEmailCode({ email, purpose })
+      await sendEmailCode({ email, purpose, ...extra })
       countdown.value = 60
       stopTimer()
       timer = setInterval(() => {
         countdown.value -= 1
         if (countdown.value <= 0) stopTimer()
       }, 1000)
-      ElMessage.success(purpose === 'REGISTER' ? '验证码已发送，请查收邮箱' : '若该邮箱已注册，验证码将发送至邮箱')
+      const message = purpose === 'REGISTER'
+        ? '验证码已发送，请查收邮箱'
+        : purpose === 'CHANGE_PASSWORD'
+          ? '验证码已发送至当前绑定邮箱'
+          : purpose === 'CHANGE_EMAIL'
+            ? '验证码已发送，请查收邮箱'
+          : '若该邮箱已注册，验证码将发送至邮箱'
+      ElMessage.success(message)
       return true
     } catch {
       return false

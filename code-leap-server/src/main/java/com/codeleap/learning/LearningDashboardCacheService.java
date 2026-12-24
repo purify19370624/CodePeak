@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
+import com.codeleap.common.RedisKeyCleanup;
+
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -94,7 +96,7 @@ public class LearningDashboardCacheService {
             return local.value();
         }
         localCache.remove(userId, local);
-        if (!redisReady()) {
+        if (!redisEnabled || redisTemplate == null) {
             return loader.get();
         }
         if (!flushPendingInvalidation()) {
@@ -138,6 +140,24 @@ public class LearningDashboardCacheService {
         }
         localCache.remove(userId);
         afterCommit(() -> increment(userGenerationKey(userId)));
+    }
+
+    /** Deletes dashboard values and generation markers instead of leaving them for their TTL. */
+    public void purgeUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        localCache.remove(userId);
+        inFlight.keySet().removeIf(key -> key.startsWith(PREFIX + "dashboard:" + userId + ":"));
+        if (!redisEnabled || redisTemplate == null) {
+            return;
+        }
+        RedisKeyCleanup.deleteByPattern(redisTemplate, PREFIX + "dashboard:" + userId + ":*");
+        try {
+            redisTemplate.delete(userGenerationKey(userId));
+        } catch (DataAccessException e) {
+            redisUnavailable(e);
+        }
     }
 
     public void invalidateCatalogAfterCommit() {

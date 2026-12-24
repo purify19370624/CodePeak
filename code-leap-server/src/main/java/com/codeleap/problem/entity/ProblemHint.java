@@ -8,7 +8,7 @@ import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
-/** 题目工作副本中的渐进提示，发布时会快照到题目版本。 */
+/** 题目工作副本中的解题提示，发布时会快照到题目版本。 */
 @Data
 @Table("problem_hint")
 public class ProblemHint {

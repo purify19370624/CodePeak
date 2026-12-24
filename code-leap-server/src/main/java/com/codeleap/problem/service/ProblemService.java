@@ -57,6 +57,8 @@ public class ProblemService {
 
     /** 与前端 PROBLEM_TYPES 保持一致。 */
     private static final List<String> TYPES = List.of("PROGRAMMING", "CHOICE", "FILL");
+    private static final List<String> SKILL_CATEGORIES =
+        List.of("DATA_STRUCTURE", "ALGORITHM", "DESIGN", "ENGINEERING");
     private static final List<String> TEMPLATE_LANGUAGES =
         List.of("cpp", "java", "python", "rust", "javascript");
     private static final int MAX_IMPORT_CASES = 200;
@@ -70,6 +72,7 @@ public class ProblemService {
     private final ProblemVersionMapper versionMapper;
     private final AnswerService answerService;
     private final ProblemCatalogCacheService catalogCache;
+    private final ProblemNumberCompactionService numberCompactionService;
     private final boolean fullTextEnabled;
 
     public ProblemService(ProblemMapper problemMapper, ProblemTestCaseMapper testCaseMapper,
@@ -77,6 +80,7 @@ public class ProblemService {
                           ProblemTagMapper problemTagMapper, ProblemHintMapper hintMapper,
                           ProblemVersionMapper versionMapper, AnswerService answerService,
                           ProblemCatalogCacheService catalogCache,
+                          ProblemNumberCompactionService numberCompactionService,
                           @Value("${problem.search.fulltext-enabled:true}") boolean fullTextEnabled) {
         this.problemMapper = problemMapper;
         this.testCaseMapper = testCaseMapper;
@@ -87,6 +91,7 @@ public class ProblemService {
         this.versionMapper = versionMapper;
         this.answerService = answerService;
         this.catalogCache = catalogCache;
+        this.numberCompactionService = numberCompactionService;
         this.fullTextEnabled = fullTextEnabled;
     }
 
@@ -136,14 +141,17 @@ public class ProblemService {
     @Transactional
     public Long create(ProblemSaveRequest req) {
         String type = requireType(req.type());
+        String skillCategory = requireSkillCategory(req.skillCategory());
         List<TemplateItem> templates = cleanTemplates(req.templates(), type);
         List<Long> tagIds = existingTagIds(req.tagIds());
         Problem problem = new Problem();
-        fill(problem, req, type);
-        problem.setProblemNo(problemMapper.nextProblemNo());
+        fill(problem, req, type, skillCategory);
+        // 草稿使用唯一负数占位，用户端正题号只在首次发布时分配。
+        problem.setProblemNo(problemMapper.nextDraftProblemNo());
         LocalDateTime now = LocalDateTime.now();
         problem.setCreateTime(now);
         problem.setUpdateTime(now);
+        problem.setContentRevision(0L);
         problemMapper.insertSelective(problem);
         replaceTags(problem.getId(), tagIds);
         replaceTemplates(problem.getId(), templates);
@@ -156,10 +164,12 @@ public class ProblemService {
     public void update(Long id, ProblemSaveRequest req) {
         Problem problem = requireProblem(id);
         String type = requireType(req.type());
+        String skillCategory = requireSkillCategory(req.skillCategory());
         List<TemplateItem> templates = cleanTemplates(req.templates(), type);
         List<Long> tagIds = existingTagIds(req.tagIds());
-        fill(problem, req, type);
+        fill(problem, req, type, skillCategory);
         problem.setUpdateTime(LocalDateTime.now());
+        problem.setContentRevision((problem.getContentRevision() == null ? 0L : problem.getContentRevision()) + 1);
         problemMapper.update(problem, false);
         replaceTags(id, tagIds);
         replaceTemplates(id, templates);
@@ -170,14 +180,46 @@ public class ProblemService {
     /** 逻辑删除工作副本并下架已发布版本；历史快照继续保留供提交记录追溯。 */
     @Transactional
     public void delete(Long id) {
-        requireProblem(id);
-        problemMapper.deleteById(id);
+        if (deleteMany(List.of(id)).isEmpty()) {
+            throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
+        }
+    }
+
+    /**
+     * 批量删除在一个事务内完成：批次逻辑删除、批次退休版本、批次更新题号，最后只压缩一次编号。
+     */
+    @Transactional
+    public Map<Long, Problem> deleteMany(List<Long> rawIds) {
+        List<Long> ids = rawIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Problem> found = problemMapper.selectListByQuery(QueryWrapper.create()
+                .in(Problem::getId, ids))
+            .stream()
+            .collect(Collectors.toMap(Problem::getId, problem -> problem));
+        if (found.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> foundIds = found.keySet().stream().sorted().toList();
+        boolean renumber = found.values().stream().anyMatch(problem ->
+            problem.getPublishedVersionId() != null
+                || (problem.getProblemNo() != null && problem.getProblemNo() > 0));
+        if (renumber) {
+            // 与发布使用相同的锁顺序：先锁题号序列，再修改题目。
+            problemMapper.lockProblemNumberSequence();
+        }
+        problemMapper.logicallyDeleteByIds(foundIds);
         ProblemVersion retire = FlexUpdates.entity(ProblemVersion.class, changes -> changes
             .set(ProblemVersion::getStatus, ProblemVersion.RETIRED, true));
         versionMapper.updateByQuery(retire, true, QueryWrapper.create()
-            .eq(ProblemVersion::getProblemId, id)
+            .in(ProblemVersion::getProblemId, foundIds)
             .eq(ProblemVersion::getStatus, ProblemVersion.PUBLISHED));
+        if (renumber) {
+            numberCompactionService.compact();
+        }
         catalogCache.invalidateAfterCommit();
+        return found;
     }
 
     public List<TestCaseVO> testCases(Long problemId) {
@@ -190,21 +232,40 @@ public class ProblemService {
             .toList();
     }
 
+    @Transactional
     public void addTestCase(Long problemId, TestCaseRequest req) {
         requireProblem(problemId);
         insertCase(problemId, req);
+        problemMapper.incrementContentRevision(problemId);
     }
 
+    @Transactional
+    public void addTestCases(Long problemId, List<TestCaseRequest> requests) {
+        requireProblem(problemId);
+        if (requests == null || requests.isEmpty()) {
+            return;
+        }
+        List<ProblemTestCase> rows = requests.stream()
+            .map(request -> testCaseEntity(problemId, request))
+            .toList();
+        testCaseMapper.insertBatch(rows);
+        problemMapper.incrementContentRevision(problemId);
+    }
+
+    @Transactional
     public void updateTestCase(Long problemId, Long caseId, TestCaseRequest req) {
         ProblemTestCase testCase = requireCase(problemId, caseId);
         testCase.setInput(text(req.input()));
         testCase.setOutput(text(req.output()));
         testCaseMapper.update(testCase);
+        problemMapper.incrementContentRevision(problemId);
     }
 
+    @Transactional
     public void deleteTestCase(Long problemId, Long caseId) {
         requireCase(problemId, caseId);
         testCaseMapper.deleteById(caseId);
+        problemMapper.incrementContentRevision(problemId);
     }
 
     @Transactional
@@ -214,9 +275,7 @@ public class ProblemService {
         if (cases.size() > MAX_IMPORT_CASES) {
             throw new BizException("一次最多导入 " + MAX_IMPORT_CASES + " 条用例");
         }
-        for (TestCaseRequest testCase : cases) {
-            insertCase(problemId, testCase);
-        }
+        addTestCases(problemId, cases);
         return cases.size();
     }
 
@@ -268,7 +327,7 @@ public class ProblemService {
     }
 
     /** 批量导入文本：用例之间用单独一行 === 分隔，用例内输入和输出之间用单独一行 --- 分隔。 */
-    private static List<TestCaseRequest> parseTestCases(String text) {
+    static List<TestCaseRequest> parseTestCases(String text) {
         String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
         List<TestCaseRequest> cases = new ArrayList<>();
         for (String block : normalized.split("(?m)^===[ \t]*$")) {
@@ -301,12 +360,16 @@ public class ProblemService {
     }
 
     private void insertCase(Long problemId, TestCaseRequest req) {
+        testCaseMapper.insertSelective(testCaseEntity(problemId, req));
+    }
+
+    private static ProblemTestCase testCaseEntity(Long problemId, TestCaseRequest req) {
         ProblemTestCase testCase = new ProblemTestCase();
         testCase.setProblemId(problemId);
         testCase.setInput(text(req.input()));
         testCase.setOutput(text(req.output()));
         testCase.setCreateTime(LocalDateTime.now());
-        testCaseMapper.insertSelective(testCase);
+        return testCase;
     }
 
     /** 一页题目只查询两次关联表，避免按题目逐条查询标签。 */
@@ -353,37 +416,49 @@ public class ProblemService {
 
     private void replaceTags(Long problemId, List<Long> tagIds) {
         problemTagMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTag::getProblemId, problemId));
+        List<ProblemTag> links = new ArrayList<>(tagIds.size());
         for (Long tagId : tagIds) {
             ProblemTag link = new ProblemTag();
             link.setProblemId(problemId);
             link.setTagId(tagId);
             link.setCreateTime(LocalDateTime.now());
-            problemTagMapper.insertSelective(link);
+            links.add(link);
+        }
+        if (!links.isEmpty()) {
+            problemTagMapper.insertBatch(links);
         }
     }
 
     private void replaceTemplates(Long problemId, List<TemplateItem> templates) {
         templateMapper.deleteByQuery(QueryWrapper.create().eq(ProblemTemplate::getProblemId, problemId));
+        List<ProblemTemplate> rows = new ArrayList<>(templates.size());
         for (TemplateItem item : templates) {
             ProblemTemplate template = new ProblemTemplate();
             template.setProblemId(problemId);
             template.setLanguage(item.language());
             template.setCode(item.code() == null ? "" : item.code());
             template.setUpdateTime(LocalDateTime.now());
-            templateMapper.insertSelective(template);
+            rows.add(template);
+        }
+        if (!rows.isEmpty()) {
+            templateMapper.insertBatch(rows);
         }
     }
 
     private void replaceHints(Long problemId, List<String> hints) {
         hintMapper.deleteByQuery(QueryWrapper.create().eq(ProblemHint::getProblemId, problemId));
         List<String> cleaned = cleanHints(hints);
+        List<ProblemHint> rows = new ArrayList<>(cleaned.size());
         for (int i = 0; i < cleaned.size(); i++) {
             ProblemHint hint = new ProblemHint();
             hint.setProblemId(problemId);
             hint.setHintNo(i + 1);
             hint.setContent(cleaned.get(i));
             hint.setUpdateTime(LocalDateTime.now());
-            hintMapper.insertSelective(hint);
+            rows.add(hint);
+        }
+        if (!rows.isEmpty()) {
+            hintMapper.insertBatch(rows);
         }
     }
 
@@ -431,10 +506,11 @@ public class ProblemService {
         return cleaned;
     }
 
-    private static void fill(Problem problem, ProblemSaveRequest req, String type) {
+    private static void fill(Problem problem, ProblemSaveRequest req, String type, String skillCategory) {
         problem.setTitle(req.title().trim());
         problem.setDifficulty(req.difficulty());
         problem.setProblemType(type);
+        problem.setSkillCategory(skillCategory);
         problem.setDescription(blankToNull(req.description()));
         problem.setInputDesc(blankToNull(req.inputDesc()));
         problem.setOutputDesc(blankToNull(req.outputDesc()));
@@ -451,6 +527,14 @@ public class ProblemService {
             throw new BizException("题型只能是 " + String.join("/", TYPES));
         }
         return type;
+    }
+
+    private static String requireSkillCategory(String category) {
+        String normalized = StringUtils.hasText(category) ? category.trim().toUpperCase() : "ALGORITHM";
+        if (!SKILL_CATEGORIES.contains(normalized)) {
+            throw new BizException("主类别只能是 " + String.join("/", SKILL_CATEGORIES));
+        }
+        return normalized;
     }
 
     private Problem requireProblem(Long id) {

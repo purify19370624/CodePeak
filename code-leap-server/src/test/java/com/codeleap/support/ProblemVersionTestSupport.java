@@ -79,6 +79,14 @@ public final class ProblemVersionTestSupport {
             INSERT INTO problem_version_reference_solution (version_id, language, code)
             SELECT ?, language, code FROM problem_reference_solution WHERE problem_id = ?
             """, versionId, problemId);
+        Integer problemNo = jdbc.queryForObject(
+            "SELECT problem_no FROM problem WHERE id = ?", Integer.class, problemId);
+        if (problemNo == null || problemNo <= 0) {
+            Integer nextProblemNo = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(problem_no), 0) + 1 FROM problem WHERE published_version_id IS NOT NULL",
+                Integer.class);
+            jdbc.update("UPDATE problem SET problem_no = ? WHERE id = ?", nextProblemNo, problemId);
+        }
         jdbc.update("UPDATE problem SET published_version_id = ? WHERE id = ?", versionId, problemId);
         return versionId;
     }

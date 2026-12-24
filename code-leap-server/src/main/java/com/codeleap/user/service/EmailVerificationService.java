@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.http.HttpStatus;
@@ -55,6 +59,7 @@ public class EmailVerificationService {
     private final int maxAttempts;
     private final ConcurrentHashMap<String, LocalCode> localCodes = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> localCooldowns = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, LocalEmailChangeTicket> localEmailChangeTickets = new ConcurrentHashMap<>();
     private final AtomicBoolean warnedAboutRedis = new AtomicBoolean(false);
     private final AtomicLong redisRetryAfter = new AtomicLong();
 
@@ -124,6 +129,100 @@ public class EmailVerificationService {
         verifyLocal(email, purpose, code);
     }
 
+    /** 原邮箱验证码通过后签发短期凭证，后续发送和提交新邮箱验证码都必须携带。 */
+    public String issueEmailChangeTicket(Long userId, String rawEmail) {
+        if (userId == null) {
+            throw new BizException(HttpStatus.UNAUTHORIZED, "请先登录");
+        }
+        String email = normalizeEmail(rawEmail);
+        byte[] random = new byte[32];
+        RANDOM.nextBytes(random);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        String key = emailChangeTicketKey(ticket);
+        String value = emailChangeTicketValue(userId, email);
+        if (redisReady()) {
+            try {
+                redisTemplate.opsForValue().set(key, value, codeTtl);
+                return ticket;
+            } catch (DataAccessException e) {
+                redisUnavailable(e);
+            }
+        }
+        localEmailChangeTickets.put(key, new LocalEmailChangeTicket(
+            value, System.currentTimeMillis() + codeTtl.toMillis()));
+        return ticket;
+    }
+
+    public void requireEmailChangeTicket(String rawTicket, Long userId, String rawEmail) {
+        if (userId == null) {
+            throw new BizException(HttpStatus.UNAUTHORIZED, "请先登录");
+        }
+        String email = normalizeEmail(rawEmail);
+        String expected = emailChangeTicketValue(userId, email);
+        String actual = loadEmailChangeTicket(rawTicket);
+        if (actual == null || !MessageDigest.isEqual(
+            expected.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) {
+            throw invalidEmailChangeTicket();
+        }
+    }
+
+    public void consumeEmailChangeTicket(String rawTicket) {
+        String ticket = rawTicket == null ? "" : rawTicket.trim();
+        if (ticket.isEmpty() || ticket.length() > 128) {
+            return;
+        }
+        String key = emailChangeTicketKey(ticket);
+        localEmailChangeTickets.remove(key);
+        if (redisReady()) {
+            try {
+                redisTemplate.delete(key);
+            } catch (DataAccessException e) {
+                redisUnavailable(e);
+            }
+        }
+    }
+
+    /** Removes verification codes, cooldowns, and email-change tickets owned by a deleted user. */
+    public void purgeUser(Long userId, String rawEmail) {
+        String email = rawEmail == null ? null : rawEmail.trim().toLowerCase(Locale.ROOT);
+        localCodes.keySet().removeIf(key -> email != null && key.endsWith(":" + email));
+        localCooldowns.keySet().removeIf(key -> email != null && key.endsWith(":" + email));
+        localEmailChangeTickets.entrySet().removeIf(entry ->
+            userId != null && entry.getValue().value().startsWith(userId + ":"));
+        if (!redisEnabled || redisTemplate == null) {
+            return;
+        }
+        try {
+            if (email != null && !email.isBlank()) {
+                List<String> emailKeys = new ArrayList<>();
+                for (EmailCodePurpose purpose : EmailCodePurpose.values()) {
+                    emailKeys.add(codeKey(email, purpose));
+                    emailKeys.add(attemptsKey(email, purpose));
+                    emailKeys.add(cooldownKey(email, purpose));
+                }
+                redisTemplate.delete(emailKeys);
+            }
+            if (userId != null) {
+                List<String> tickets = new ArrayList<>();
+                try (Cursor<String> cursor = redisTemplate.scan(ScanOptions.scanOptions()
+                        .match(PREFIX + "email-change-ticket:*").count(500).build())) {
+                    while (cursor.hasNext()) {
+                        String key = cursor.next();
+                        String value = redisTemplate.opsForValue().get(key);
+                        if (value != null && value.startsWith(userId + ":")) {
+                            tickets.add(key);
+                        }
+                    }
+                }
+                if (!tickets.isEmpty()) {
+                    redisTemplate.delete(tickets);
+                }
+            }
+        } catch (DataAccessException e) {
+            redisUnavailable(e);
+        }
+    }
+
     public String normalizeEmail(String rawEmail) {
         String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
         if (!EMAIL.matcher(email).matches()) {
@@ -164,6 +263,30 @@ public class EmailVerificationService {
             }
             localCodes.remove(key);
         }
+    }
+
+    private String loadEmailChangeTicket(String rawTicket) {
+        String ticket = rawTicket == null ? "" : rawTicket.trim();
+        if (ticket.isEmpty() || ticket.length() > 128) {
+            return null;
+        }
+        String key = emailChangeTicketKey(ticket);
+        if (redisReady()) {
+            try {
+                return redisTemplate.opsForValue().get(key);
+            } catch (DataAccessException e) {
+                redisUnavailable(e);
+            }
+        }
+        LocalEmailChangeTicket current = localEmailChangeTickets.get(key);
+        if (current == null) {
+            return null;
+        }
+        if (current.expiresAt() <= System.currentTimeMillis()) {
+            localEmailChangeTickets.remove(key, current);
+            return null;
+        }
+        return current.value();
     }
 
     private boolean claimCooldown(String key) {
@@ -236,6 +359,20 @@ public class EmailVerificationService {
         return HexFormat.of().formatHex(salt);
     }
 
+    private static String emailChangeTicketValue(Long userId, String email) {
+        return userId + ":" + email;
+    }
+
+    private static String emailChangeTicketKey(String ticket) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return PREFIX + "email-change-ticket:" + HexFormat.of().formatHex(
+                digest.digest(ticket.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to create email change ticket key", e);
+        }
+    }
+
     private static String codeKey(String email, EmailCodePurpose purpose) {
         return PREFIX + "code:" + purpose.name().toLowerCase(Locale.ROOT) + ":" + email;
     }
@@ -252,6 +389,13 @@ public class EmailVerificationService {
         return new BizException(HttpStatus.BAD_REQUEST, "验证码无效或已过期");
     }
 
+    private static BizException invalidEmailChangeTicket() {
+        return new BizException(HttpStatus.BAD_REQUEST, "邮箱更换验证已失效，请重新验证原邮箱");
+    }
+
     private record LocalCode(String record, long expiresAt, int attempts) {
+    }
+
+    private record LocalEmailChangeTicket(String value, long expiresAt) {
     }
 }

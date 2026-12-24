@@ -6,11 +6,15 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
+
+import com.codeleap.common.BizException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,12 +22,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ActivityCalendarService {
 
-    public static final int HEATMAP_DAYS = 365;
     private static final Logger log = LoggerFactory.getLogger(ActivityCalendarService.class);
 
     private final StringRedisTemplate redisTemplate;
@@ -49,10 +53,44 @@ public class ActivityCalendarService {
     }
 
     public ActivityHeatmapVO heatmap(long userId) {
-        LocalDate endDate = LocalDate.now(clock);
-        LocalDate startDate = endDate.minusDays(HEATMAP_DAYS - 1L);
+        return heatmap(userId, null);
+    }
+
+    public ActivityHeatmapVO heatmap(long userId, Integer requestedYear) {
+        LocalDate today = LocalDate.now(clock);
+        int currentYear = today.getYear();
+        List<Integer> availableYears = registrationYears(userId, currentYear);
+        int selectedYear;
+        if (requestedYear == null) {
+            selectedYear = currentYear;
+        } else {
+            if (!availableYears.contains(requestedYear)) {
+                throw new BizException(HttpStatus.BAD_REQUEST, "只能查看注册年份及之后的统计");
+            }
+            selectedYear = requestedYear;
+        }
+        LocalDate startDate = LocalDate.of(selectedYear, 1, 1);
+        LocalDate endDate = selectedYear == currentYear ? today : LocalDate.of(selectedYear, 12, 31);
         Map<LocalDate, Integer> counts = loadCounts(userId, startDate, endDate);
-        return summarize(startDate, endDate, counts);
+        return summarize(startDate, endDate, counts, selectedYear, availableYears);
+    }
+
+    private List<Integer> registrationYears(long userId, int currentYear) {
+        Integer registrationYear;
+        try {
+            registrationYear = archiveMapper.selectUserRegistrationYear(userId);
+        } catch (DataAccessException error) {
+            log.warn("Unable to read registration year for activity calendar: {}",
+                error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+            registrationYear = null;
+        }
+        int firstYear = registrationYear == null
+            ? currentYear
+            : Math.min(currentYear, Math.max(1, registrationYear));
+        return IntStream.rangeClosed(firstYear, currentYear)
+            .boxed()
+            .sorted(Comparator.reverseOrder())
+            .toList();
     }
 
     private Map<LocalDate, Integer> loadCounts(long userId, LocalDate startDate, LocalDate endDate) {
@@ -181,6 +219,9 @@ public class ActivityCalendarService {
         List<ActivityDailyRow> rows;
         try {
             rows = archiveMapper.selectDailyRange(userId, startDate, endDate);
+            if (rows == null || rows.isEmpty()) {
+                rows = archiveMapper.selectSubmissionDailyRange(userId, startDate, endDate.plusDays(1));
+            }
         } catch (DataAccessException error) {
             log.warn("Activity archive tables are unavailable; reading historical counts from judge_submission: {}",
                 error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
@@ -197,7 +238,14 @@ public class ActivityCalendarService {
 
     static ActivityHeatmapVO summarize(LocalDate startDate, LocalDate endDate,
                                        Map<LocalDate, Integer> counts) {
-        List<ActivityDay> days = new ArrayList<>(HEATMAP_DAYS);
+        return summarize(startDate, endDate, counts, endDate.getYear(), List.of(endDate.getYear()));
+    }
+
+    private static ActivityHeatmapVO summarize(LocalDate startDate, LocalDate endDate,
+                                               Map<LocalDate, Integer> counts, int year,
+                                               List<Integer> availableYears) {
+        int dayCount = Math.toIntExact(endDate.toEpochDay() - startDate.toEpochDay() + 1);
+        List<ActivityDay> days = new ArrayList<>(Math.max(1, dayCount));
         int total = 0;
         int activeDays = 0;
         int maxDailyCount = 0;
@@ -224,7 +272,7 @@ public class ActivityCalendarService {
             currentStreak++;
             cursor = cursor.minusDays(1);
         }
-        return new ActivityHeatmapVO(startDate, endDate, total, activeDays, currentStreak,
-            longestStreak, maxDailyCount, List.copyOf(days));
+        return new ActivityHeatmapVO(startDate, endDate, year, List.copyOf(availableYears), total, activeDays,
+            currentStreak, longestStreak, maxDailyCount, List.copyOf(days));
     }
 }

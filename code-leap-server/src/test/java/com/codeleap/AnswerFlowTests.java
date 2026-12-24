@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
 
-/** 参考答案必须由服务端按“当前用户本人是否提交过”进行解锁。 */
+/** 参考答案必须由服务端按“当前用户本人是否提交过至少一次”开放，与判题结果无关。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -68,11 +68,12 @@ class AnswerFlowTests {
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.unlocked").value(false))
-            .andExpect(jsonPath("$.data.failedAttempts").value(0));
+            .andExpect(jsonPath("$.data.failedAttempts").value(0))
+            .andExpect(jsonPath("$.data.availableHintCount").value(3));
         mvc.perform(get("/answer/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.message").value("先完成两次未通过尝试（其中至少一次能够运行）或直接通过本题，再查看完整参考答案"));
+            .andExpect(jsonPath("$.message").value("先提交一次代码，提交后即可查看完整参考答案"));
 
         String detail = mvc.perform(get("/problem/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
@@ -80,33 +81,20 @@ class AnswerFlowTests {
             .andReturn().getResponse().getContentAsString();
         assertFalse(detail.contains("SECRET_REFERENCE_ANSWER"));
 
-        // 第一次有效失败只开放提示，完整答案仍需再尝试一次或直接通过。
+        // 即使第一次是编译错误，也算提交过一次，立即可以查看完整答案。
         jdbc.update("""
             INSERT INTO judge_submission
                 (user_id, problem_id, problem_version_id, language, code, status, time_used_ms, memory_used_kb, create_time)
-            VALUES (?, ?, ?, 'cpp', 'int main(){}', 'WA', 0, 0, CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, 'cpp', 'int main(){}', 'CE', 0, 0, CURRENT_TIMESTAMP)
             """, ownerId, problem.getId(), versionId);
 
-        mvc.perform(get("/answer/" + problem.getId() + "/access")
-                .header("Authorization", "Bearer " + owner))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.unlocked").value(false))
-            .andExpect(jsonPath("$.data.failedAttempts").value(1))
-            .andExpect(jsonPath("$.data.availableHintCount").value(1));
-        mvc.perform(get("/answer/" + problem.getId())
-                .header("Authorization", "Bearer " + owner))
-            .andExpect(status().isForbidden());
-
-        jdbc.update("""
-            INSERT INTO judge_submission
-                (user_id, problem_id, problem_version_id, language, code, status, time_used_ms, memory_used_kb, create_time)
-            VALUES (?, ?, ?, 'cpp', 'int main(){return 0;}', 'CE', 0, 0, CURRENT_TIMESTAMP)
-            """, ownerId, problem.getId(), versionId);
         mvc.perform(get("/answer/" + problem.getId() + "/access")
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.unlocked").value(true))
-            .andExpect(jsonPath("$.data.submissionCount").value(2));
+            .andExpect(jsonPath("$.data.submissionCount").value(1))
+            .andExpect(jsonPath("$.data.failedAttempts").value(1))
+            .andExpect(jsonPath("$.data.availableHintCount").value(3));
         String body = mvc.perform(get("/answer/" + problem.getId())
                 .header("Authorization", "Bearer " + owner))
             .andExpect(status().isOk())
@@ -114,6 +102,17 @@ class AnswerFlowTests {
             .andExpect(jsonPath("$.data.solutions.cpp").value("return 1;"))
             .andReturn().getResponse().getContentAsString();
         assertTrue(body.contains("SECRET_REFERENCE_ANSWER"));
+
+        jdbc.update("""
+            INSERT INTO judge_submission
+                (user_id, problem_id, problem_version_id, language, code, status, time_used_ms, memory_used_kb, create_time)
+            VALUES (?, ?, ?, 'cpp', 'int main(){return 0;}', 'WA', 0, 0, CURRENT_TIMESTAMP)
+            """, ownerId, problem.getId(), versionId);
+        mvc.perform(get("/answer/" + problem.getId() + "/access")
+                .header("Authorization", "Bearer " + owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.unlocked").value(true))
+            .andExpect(jsonPath("$.data.submissionCount").value(2));
 
         mvc.perform(get("/answer/" + problem.getId())
                 .header("Authorization", "Bearer " + other))

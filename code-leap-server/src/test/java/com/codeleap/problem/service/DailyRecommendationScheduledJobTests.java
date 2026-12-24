@@ -53,4 +53,22 @@ class DailyRecommendationScheduledJobTests {
         verify(cache).write(TODAY, config, plan.candidates());
         verify(lock).release(TODAY, "owner-token");
     }
+
+    @Test
+    void applicationReadyRebuildsCurrentDayAfterRestart() {
+        DailyRecommendationTaskService task = mock(DailyRecommendationTaskService.class);
+        DailyRecommendationCacheService cache = mock(DailyRecommendationCacheService.class);
+        DailyRecommendationLock lock = mock(DailyRecommendationLock.class);
+        DailyRecommendationConfig config = new DailyRecommendationConfig(
+            TODAY, 1, 100, DailyProblemVO.YESTERDAY_TOP, 1, TODAY.minusDays(1), 3);
+        DailyRecommendationPlan plan = new DailyRecommendationPlan(config, List.of());
+        when(lock.tryAcquire(TODAY)).thenReturn("startup-token");
+        when(task.rebuild(TODAY)).thenReturn(plan);
+
+        new DailyRecommendationScheduledJob(task, cache, lock, CLOCK, true).runOnStartup();
+
+        verify(task).rebuild(TODAY);
+        verify(cache).write(TODAY, config, plan.candidates());
+        verify(lock).release(TODAY, "startup-token");
+    }
 }

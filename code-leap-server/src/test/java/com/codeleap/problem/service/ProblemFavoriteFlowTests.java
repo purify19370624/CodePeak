@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -52,6 +53,21 @@ class ProblemFavoriteFlowTests {
         assertThat(favoriteService.folders(userId).stream()
             .filter(folder -> folder.id().equals(customFolder.id()))
             .findFirst().orElseThrow().problems()).isEmpty();
+        favoriteService.addToFolder(userId, customFolder.id(), problemId);
+        assertThatThrownBy(() -> favoriteService.deleteFolder(userId + 1, customFolder.id()))
+            .hasMessage("收藏夹不存在");
+        favoriteService.deleteFolder(userId, customFolder.id());
+        Long defaultFolderId = favoriteService.folders(userId).get(0).id();
+        assertThat(favoriteService.folders(userId))
+            .extracting(folder -> folder.name() + ":" + folder.problemCount())
+            .containsExactly("默认收藏夹:1");
+        favoriteService.deleteFolder(userId, defaultFolderId);
+        assertThat(favoriteService.list(userId)).isEmpty();
+        assertThat(favoriteService.folders(userId)).isEmpty();
+        favoriteService.add(userId, problemId);
+        assertThat(favoriteService.folders(userId))
+            .extracting(folder -> folder.name() + ":" + folder.problemCount())
+            .containsExactly("默认收藏夹:1");
         favoriteService.remove(userId, problemId);
         assertThat(favoriteService.list(userId)).isEmpty();
     }

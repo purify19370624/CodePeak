@@ -31,6 +31,7 @@ public class ProblemVersion {
     private String title;
     private Integer difficulty;
     private String problemType;
+    private String skillCategory;
     private String description;
     private String inputDesc;
     private String outputDesc;
@@ -43,6 +44,8 @@ public class ProblemVersion {
     private String referenceAnswer;
     private String validationStatus;
     private String validationMessage;
+    /** 异步发布明细的唯一键；同一明细重投时复用已有候选快照。 */
+    private String operationKey;
     private LocalDateTime createTime;
     private LocalDateTime publishedAt;
 }

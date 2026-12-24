@@ -8,6 +8,8 @@ import com.codeleap.problem.dto.DailyRecommendationPlan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +41,12 @@ public class DailyRecommendationScheduledJob {
         cron = "${problem.daily-recommend.cron:0 5 0 * * *}",
         zone = "${problem.daily-recommend.zone:Asia/Shanghai}")
     public void run() {
+        runFor(LocalDate.now(clock));
+    }
+
+    /** 服务重启后立即补偿当天配置，避免停机期间错过凌晨任务。 */
+    @EventListener(ApplicationReadyEvent.class)
+    public void runOnStartup() {
         runFor(LocalDate.now(clock));
     }
 

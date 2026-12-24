@@ -12,6 +12,12 @@ public record EmailCodeRequest(
     String email,
 
     @NotNull(message = "请选择验证码用途")
-    EmailCodePurpose purpose
+    EmailCodePurpose purpose,
+
+    @Size(max = 64, message = "原密码最长 64")
+    String oldPassword,
+
+    @Size(max = 128, message = "邮箱更换凭证格式不正确")
+    String changeToken
 ) {
 }

@@ -16,6 +16,8 @@ import com.codeleap.answer.mapper.ProblemReferenceSolutionMapper;
 import com.codeleap.common.BizException;
 import com.codeleap.common.FlexUpdates;
 import com.codeleap.common.PageResult;
+import com.codeleap.judge.JudgeCodePreparer;
+import com.codeleap.judge.JudgeLanguage;
 import com.codeleap.learning.LearningDashboardCacheService;
 import com.codeleap.problem.dto.ProblemDetailVO;
 import com.codeleap.problem.dto.ProblemListVO;
@@ -39,6 +41,7 @@ import com.codeleap.problem.mapper.ProblemTestCaseMapper;
 import com.codeleap.problem.service.ProblemCatalogCacheService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.query.RawQueryOrderBy;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -154,14 +157,16 @@ public class ProblemVersionService {
                 query.like(ProblemVersion::getTitle, kw);
             }
         }
-        query.orderBy(ProblemVersion::getProblemId, false);
+        query.orderBy(new RawQueryOrderBy(
+                "(SELECT p.problem_no FROM problem p WHERE p.id = problem_version.problem_id) ASC", false))
+            .orderBy(ProblemVersion::getProblemId, true);
         Page<ProblemVersion> page = versionMapper.paginate(current, size, query);
         Map<Long, List<TagVO>> tags = tagsByVersionIds(page.getRecords().stream()
             .map(ProblemVersion::getId).toList());
         List<Long> problemIds = page.getRecords().stream().map(ProblemVersion::getProblemId).distinct().toList();
         Map<Long, Integer> problemNumbers = problemIds.isEmpty() ? Map.of()
             : problemMapper.selectListByIds(problemIds).stream()
-                .filter(problem -> problem.getProblemNo() != null)
+                .filter(problem -> problem.getProblemNo() != null && problem.getProblemNo() > 0)
                 .collect(Collectors.toMap(Problem::getId, Problem::getProblemNo));
         return PageResult.of(page, p -> ProblemListVO.of(p, problemNumbers.get(p.getProblemId()),
             tags.getOrDefault(p.getId(), List.of())));
@@ -257,14 +262,22 @@ public class ProblemVersionService {
         for (ProblemVersionReferenceSolution solution : versionSolutionMapper.selectListByQuery(
             QueryWrapper.create().eq(ProblemVersionReferenceSolution::getVersionId, versionId)
                 .orderBy(ProblemVersionReferenceSolution::getId, true))) {
-            result.put(solution.getLanguage(), solution.getCode());
+            result.put(solution.getLanguage(), displayCode(solution.getLanguage(), solution.getCode()));
         }
         return result;
     }
 
+    private static String displayCode(String language, String code) {
+        try {
+            return JudgeCodePreparer.stripHarness(JudgeLanguage.fromKey(language), code);
+        } catch (RuntimeException ignored) {
+            return code;
+        }
+    }
+
     /** 创建不可变候选快照并同步验题；验题失败也保留结果供管理员查看。 */
     public ProblemVersionVO createCandidate(Long problemId) {
-        ProblemVersion version = transactionTemplate.execute(status -> snapshot(problemId));
+        ProblemVersion version = transactionTemplate.execute(status -> snapshot(problemId, null, null));
         if (version == null) {
             throw new BizException("创建题目版本失败");
         }
@@ -272,12 +285,64 @@ public class ProblemVersionService {
         return versionVO(version(version.getId()));
     }
 
+    /** 只创建不可变快照。异步 Worker 把快照和外部验题拆成两个可恢复步骤。 */
+    public Long snapshotCandidate(Long problemId, String operationKey) {
+        return snapshotCandidate(problemId, operationKey, null);
+    }
+
+    public Long snapshotCandidateForPublish(Long problemId, String operationKey, Long expectedRevision) {
+        return snapshotCandidate(problemId, operationKey, expectedRevision);
+    }
+
+    private Long snapshotCandidate(Long problemId, String operationKey, Long expectedRevision) {
+        ProblemVersion version = transactionTemplate.execute(status ->
+            snapshot(problemId, operationKey, expectedRevision));
+        if (version == null) {
+            throw new BizException("创建题目版本失败");
+        }
+        return version.getId();
+    }
+
+    public boolean validateCandidate(Long versionId) {
+        return publicationValidator.validate(versionId);
+    }
+
+    public enum PublishOutcome {
+        PUBLISHED, ALREADY_PUBLISHED, CONFLICT
+    }
+
     @Transactional
     public ProblemVersionVO publish(Long problemId, Long versionId) {
-        Problem problem = problemMapper.selectOneById(problemId);
+        problemMapper.lockProblemNumberSequence();
+        Problem problem = problemMapper.selectForUpdate(problemId);
         if (problem == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
         }
+        publishLocked(problem, versionId);
+        return versionVO(version(versionId));
+    }
+
+    /** 同一道题由数据库行锁串行提交；较旧的发布任务不能覆盖另一任务刚发布的版本。 */
+    @Transactional
+    public PublishOutcome publishFromJob(Long problemId, Long versionId, Long expectedVersionId) {
+        // 发布与删除后的题号压缩使用同一把序列锁，避免并发产生空洞或循环等待。
+        problemMapper.lockProblemNumberSequence();
+        Problem problem = problemMapper.selectForUpdate(problemId);
+        if (problem == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
+        }
+        if (Objects.equals(problem.getPublishedVersionId(), versionId)) {
+            return PublishOutcome.ALREADY_PUBLISHED;
+        }
+        if (!Objects.equals(problem.getPublishedVersionId(), expectedVersionId)) {
+            return PublishOutcome.CONFLICT;
+        }
+        publishLocked(problem, versionId);
+        return PublishOutcome.PUBLISHED;
+    }
+
+    private void publishLocked(Problem problem, Long versionId) {
+        Long problemId = problem.getId();
         ProblemVersion target = version(versionId);
         if (!Objects.equals(target.getProblemId(), problemId)) {
             throw new BizException(HttpStatus.NOT_FOUND, "题目版本不存在");
@@ -297,12 +362,22 @@ public class ProblemVersionService {
             .set(ProblemVersion::getPublishedAt, now, true));
         versionMapper.updateByQuery(published, true, QueryWrapper.create()
             .eq(ProblemVersion::getId, versionId));
+        int problemNo = problem.getProblemNo() == null ? 0 : problem.getProblemNo();
+        if (problemNo <= 0) {
+            Long next = problemMapper.lockProblemNumberSequence();
+            if (next == null) {
+                throw new IllegalStateException("题号序列尚未初始化");
+            }
+            problemNo = next.intValue();
+            problemMapper.incrementProblemNumberSequence();
+        }
+        int assignedProblemNo = problemNo;
         Problem working = FlexUpdates.entity(Problem.class, changes -> changes
-            .set(Problem::getPublishedVersionId, versionId, true));
+            .set(Problem::getPublishedVersionId, versionId, true)
+            .set(Problem::getProblemNo, assignedProblemNo, true));
         problemMapper.updateByQuery(working, true, QueryWrapper.create().eq(Problem::getId, problemId));
         catalogCache.invalidateAfterCommit();
         dashboardCache.invalidateCatalogAfterCommit();
-        return versionVO(version(versionId));
     }
 
     public List<ProblemVersionVO> versions(Long problemId) {
@@ -325,10 +400,21 @@ public class ProblemVersionService {
             .toList();
     }
 
-    private ProblemVersion snapshot(Long problemId) {
-        Problem problem = problemMapper.selectOneById(problemId);
+    private ProblemVersion snapshot(Long problemId, String operationKey, Long expectedRevision) {
+        if (StringUtils.hasText(operationKey)) {
+            List<ProblemVersion> existingOperation = versionMapper.selectListByQuery(QueryWrapper.create()
+                .eq(ProblemVersion::getOperationKey, operationKey).limit(1));
+            if (!existingOperation.isEmpty()) {
+                return existingOperation.get(0);
+            }
+        }
+        Problem problem = problemMapper.selectForUpdate(problemId);
         if (problem == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "题目不存在");
+        }
+        if (expectedRevision != null
+            && !Objects.equals(problem.getContentRevision(), expectedRevision)) {
+            throw new PublishContentChangedException();
         }
         ProblemAnswer answer = answerMapper.selectOneById(problemId);
         if (answer == null || !StringUtils.hasText(answer.getReferenceAnswer())) {
@@ -347,6 +433,7 @@ public class ProblemVersionService {
         version.setTitle(problem.getTitle());
         version.setDifficulty(problem.getDifficulty());
         version.setProblemType(problem.getProblemType());
+        version.setSkillCategory(problem.getSkillCategory());
         version.setDescription(problem.getDescription());
         version.setInputDesc(problem.getInputDesc());
         version.setOutputDesc(problem.getOutputDesc());
@@ -359,9 +446,11 @@ public class ProblemVersionService {
         version.setReferenceAnswer(answer.getReferenceAnswer());
         version.setValidationStatus(ProblemVersion.VALIDATION_PENDING);
         version.setValidationMessage("正在验证五语言参考解");
+        version.setOperationKey(StringUtils.hasText(operationKey) ? operationKey : null);
         version.setCreateTime(LocalDateTime.now());
         versionMapper.insertSelective(version);
 
+        List<ProblemVersionTestCase> versionCases = new ArrayList<>(cases.size());
         int caseNo = 1;
         for (ProblemTestCase item : cases) {
             ProblemVersionTestCase row = new ProblemVersionTestCase();
@@ -369,27 +458,39 @@ public class ProblemVersionService {
             row.setCaseNo(caseNo++);
             row.setInput(item.getInput());
             row.setOutput(item.getOutput());
-            versionTestCaseMapper.insertSelective(row);
+            versionCases.add(row);
         }
+        if (!versionCases.isEmpty()) {
+            versionTestCaseMapper.insertBatch(versionCases);
+        }
+        List<ProblemVersionTemplate> versionTemplates = new ArrayList<>();
         for (ProblemTemplate item : templateMapper.selectListByQuery(QueryWrapper.create()
             .eq(ProblemTemplate::getProblemId, problemId).orderBy(ProblemTemplate::getId, true))) {
             ProblemVersionTemplate row = new ProblemVersionTemplate();
             row.setVersionId(version.getId());
             row.setLanguage(item.getLanguage());
             row.setCode(item.getCode());
-            versionTemplateMapper.insertSelective(row);
+            versionTemplates.add(row);
         }
+        if (!versionTemplates.isEmpty()) {
+            versionTemplateMapper.insertBatch(versionTemplates);
+        }
+        List<ProblemVersionHint> versionHints = new ArrayList<>();
         for (ProblemHint item : hintMapper.selectListByQuery(QueryWrapper.create()
             .eq(ProblemHint::getProblemId, problemId).orderBy(ProblemHint::getHintNo, true))) {
             ProblemVersionHint row = new ProblemVersionHint();
             row.setVersionId(version.getId());
             row.setHintNo(item.getHintNo());
             row.setContent(item.getContent());
-            versionHintMapper.insertSelective(row);
+            versionHints.add(row);
+        }
+        if (!versionHints.isEmpty()) {
+            versionHintMapper.insertBatch(versionHints);
         }
         Map<Long, String> tagNames = tagMapper.selectListByQuery(QueryWrapper.create()
                 .in(KnowledgeTag::getId, workingTagIds(problemId)))
             .stream().collect(Collectors.toMap(KnowledgeTag::getId, KnowledgeTag::getName));
+        List<ProblemVersionTag> versionTags = new ArrayList<>();
         for (ProblemTag item : problemTagMapper.selectListByQuery(QueryWrapper.create()
             .eq(ProblemTag::getProblemId, problemId).orderBy(ProblemTag::getId, true))) {
             String name = tagNames.get(item.getTagId());
@@ -400,8 +501,12 @@ public class ProblemVersionService {
             row.setVersionId(version.getId());
             row.setTagId(item.getTagId());
             row.setTagName(name);
-            versionTagMapper.insertSelective(row);
+            versionTags.add(row);
         }
+        if (!versionTags.isEmpty()) {
+            versionTagMapper.insertBatch(versionTags);
+        }
+        List<ProblemVersionReferenceSolution> versionSolutions = new ArrayList<>();
         for (ProblemReferenceSolution item : solutionMapper.selectListByQuery(QueryWrapper.create()
             .eq(ProblemReferenceSolution::getProblemId, problemId)
             .orderBy(ProblemReferenceSolution::getId, true))) {
@@ -409,7 +514,10 @@ public class ProblemVersionService {
             row.setVersionId(version.getId());
             row.setLanguage(item.getLanguage());
             row.setCode(item.getCode());
-            versionSolutionMapper.insertSelective(row);
+            versionSolutions.add(row);
+        }
+        if (!versionSolutions.isEmpty()) {
+            versionSolutionMapper.insertBatch(versionSolutions);
         }
         return version;
     }
@@ -427,10 +535,14 @@ public class ProblemVersionService {
                 .orderBy(ProblemVersionTemplate::getId, true))
             .stream().map(t -> new TemplateVO(t.getId(), t.getLanguage(),
                 t.getCode())).toList();
-        // 提示必须经 LearningService 按有效尝试逐步开放，公开详情不能把完整提示一次带出。
+        List<String> hints = versionHints(version.getId()).stream()
+            .map(ProblemVersionHint::getContent)
+            .filter(StringUtils::hasText)
+            .map(String::strip)
+            .toList();
         Problem problem = problemMapper.selectOneById(version.getProblemId());
         return ProblemDetailVO.of(version, problem == null ? null : problem.getProblemNo(),
-            versionTags(version.getId()), templates, List.of());
+            versionTags(version.getId()), templates, hints);
     }
 
     private Problem requirePublishedProblem(Long problemId) {
@@ -448,6 +560,7 @@ public class ProblemVersionService {
         return QueryWrapper.create().select(
             ProblemVersion::getId, ProblemVersion::getProblemId, ProblemVersion::getVersionNo,
             ProblemVersion::getTitle, ProblemVersion::getDifficulty, ProblemVersion::getProblemType,
+            ProblemVersion::getSkillCategory,
             ProblemVersion::getDescription, ProblemVersion::getInputDesc, ProblemVersion::getOutputDesc,
             ProblemVersion::getSampleInput, ProblemVersion::getSampleOutput,
             ProblemVersion::getTimeComplexity, ProblemVersion::getSpaceComplexity,

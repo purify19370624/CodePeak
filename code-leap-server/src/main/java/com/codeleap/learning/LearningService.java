@@ -55,6 +55,11 @@ public class LearningService {
         JudgeStatus.CE.name(), JudgeStatus.WA.name(), JudgeStatus.TLE.name(),
         JudgeStatus.MLE.name(), JudgeStatus.OLE.name(), JudgeStatus.RE.name());
 
+    private static final List<String> DEFAULT_HINTS = List.of(
+        "先结合题目描述和示例手动推演一遍，确认输入、输出和边界条件。",
+        "把题目拆成输入、状态、转移和输出四个部分，逐项检查是否有遗漏。",
+        "先实现最小可行思路，再用样例和边界数据逐步验证。");
+
     private final JudgeSubmissionMapper submissionMapper;
     private final JudgeCaseResultMapper caseResultMapper;
     private final ProblemVersionMapper versionMapper;
@@ -117,13 +122,8 @@ public class LearningService {
         JudgeSubmission latestEducational = educational.isEmpty() ? null : educational.get(0);
         LearningModels.DiagnosisVO diagnosis = latestEducational == null ? null
             : diagnoseSubmission(latestEducational);
-        int hintCount = 0;
-        if (!summary.accepted && summary.failedAttempts > 0) {
-            List<ProblemVersionHint> authored = versionService.versionHints(version.getId());
-            hintCount = Math.min(3, hintSources(authored, diagnosis).size());
-        }
-        int available = summary.accepted || summary.failedAttempts == 0 ? 0
-            : Math.min(summary.failedAttempts, hintCount);
+        int hintCount = summary.availableHintCount;
+        int available = hintCount;
         LearningModels.NextProblemVO next = summary.accepted ? nextProblem(userId, version) : null;
         return new LearningModels.ProblemLearningVO(problemId, summary.masteryStatus,
             submissions.size(), summary.completedAttempts, summary.failedAttempts, summary.accepted,
@@ -134,22 +134,19 @@ public class LearningService {
     }
 
     public LearningModels.HintVO hint(Long userId, Long problemId, int level) {
-        if (level < 1 || level > 3) {
-            throw new BizException(HttpStatus.BAD_REQUEST, "提示级别只能是 1 到 3");
+        if (level < 1) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "提示级别必须大于 0");
         }
         ProblemVersion version = versionService.currentPublishedSlim(problemId);
-        List<JudgeSubmission> submissions = userVersionSubmissions(userId, problemId, version.getId());
-        AttemptSummary summary = summarize(submissions, version, userId);
-        if (summary.accepted || summary.failedAttempts < level) {
-            throw new BizException(HttpStatus.FORBIDDEN,
-                summary.accepted ? "本题已经通过，可以直接完成巩固题" : "完成第 " + level + " 次有效作答后再查看这条提示");
+        List<String> hints = authoredHints(version.getId());
+        if (hints.isEmpty()) {
+            throw new BizException(HttpStatus.NOT_FOUND, "本题暂无提示");
         }
-        JudgeSubmission latest = educational(submissions).get(0);
-        LearningModels.DiagnosisVO diagnosis = diagnoseSubmission(latest);
-        List<String> hints = hintSources(versionService.versionHints(version.getId()), diagnosis);
-        String content = level <= hints.size() ? hints.get(level - 1) : fallbackHint(level, diagnosis.category());
-        recordEvent(userId, problemId, version.getId(), latest.getId(), HINT_VIEWED, "level=" + level);
-        return new LearningModels.HintVO(level, content);
+        if (level > hints.size()) {
+            throw new BizException(HttpStatus.NOT_FOUND, "提示不存在");
+        }
+        recordEvent(userId, problemId, version.getId(), null, HINT_VIEWED, "level=" + level);
+        return new LearningModels.HintVO(level, hints.get(level - 1));
     }
 
     public LearningModels.DashboardVO dashboard(Long userId) {
@@ -328,20 +325,19 @@ public class LearningService {
 
     private AttemptSummary summarize(List<JudgeSubmission> submissions, ProblemVersion version, Long userId) {
         List<JudgeSubmission> educational = educational(submissions);
+        int availableHintCount = authoredHints(version.getId()).size();
         if (educational.isEmpty()) {
             String next = submissions.isEmpty() ? "先完成一次提交，平台会给出可解释的诊断"
                 : "正在等待判题，结果出来后会自动生成诊断";
-            return new AttemptSummary(0, 0, false, false, 0, "NOT_STARTED", next, null, Set.of());
+            return new AttemptSummary(0, 0, false, !submissions.isEmpty(), availableHintCount,
+                "NOT_STARTED", next, null, Set.of());
         }
         int failed = (int) educational.stream()
             .filter(s -> FAILURE_STATUSES.contains(s.getStatus())).count();
-        int runnableFailures = (int) educational.stream()
-            .filter(s -> FAILURE_STATUSES.contains(s.getStatus()) && !JudgeStatus.CE.name().equals(s.getStatus()))
-            .count();
         List<JudgeSubmission> accepted = educational.stream()
             .filter(s -> JudgeStatus.AC.name().equals(s.getStatus())).toList();
         boolean acceptedAny = !accepted.isEmpty();
-        boolean referenceUnlocked = acceptedAny || (failed >= 2 && runnableFailures >= 1);
+        boolean referenceUnlocked = !submissions.isEmpty();
         List<LearningEvent> events = eventMapper.selectListByQuery(QueryWrapper.create()
             .eq(LearningEvent::getUserId, userId)
             .eq(LearningEvent::getProblemId, version.getProblemId())
@@ -378,7 +374,7 @@ public class LearningService {
             nextAction = "先完成一次提交，平台会给出可解释的诊断";
         }
         return new AttemptSummary(educational.size(), failed, acceptedAny, referenceUnlocked,
-            Math.min(3, failed), mastery, nextAction, reviewAt, viewedHints);
+            availableHintCount, mastery, nextAction, reviewAt, viewedHints);
     }
 
     private LearningModels.NextProblemVO nextProblem(Long userId, ProblemVersion current) {
@@ -463,38 +459,13 @@ public class LearningService {
         return diagnosisService.diagnose(submission.getStatus(), cases);
     }
 
-    private List<String> hintSources(List<ProblemVersionHint> authored,
-                                     LearningModels.DiagnosisVO diagnosis) {
-        List<String> result = new ArrayList<>();
-        for (ProblemVersionHint hint : authored) {
-            if (StringUtils.hasText(hint.getContent()) && result.size() < 3) {
-                result.add(hint.getContent());
-            }
-        }
-        String category = diagnosis == null ? "UNKNOWN" : diagnosis.category();
-        for (int level = 1; level <= 3 && result.size() < 3; level++) {
-            String generated = diagnosis == null ? fallbackHint(level, category)
-                : level == 1 ? diagnosis.suggestion() : fallbackHint(level, category);
-            if (StringUtils.hasText(generated) && !result.contains(generated)) {
-                result.add(generated);
-            }
-        }
-        return result;
-    }
-
-    private static String fallbackHint(int level, String category) {
-        if (level == 2) {
-            return switch (category) {
-                case "WRONG_ANSWER" -> "把最小样例逐步写成状态变化表，确认每一步都与题面定义一致。";
-                case "TIME_LIMIT" -> "先写出数据规模上限，再确认循环层数和每次操作是否会被重复执行。";
-                case "MEMORY_LIMIT" -> "列出占用最大的数组或递归栈，判断哪些状态只依赖前一层，可以滚动保留。";
-                case "RUNTIME_ERROR" -> "为所有下标、除数和递归出口写出边界条件，再测试空值和单元素输入。";
-                case "COMPILE_ERROR" -> "从第一条错误开始修复，不要只看最后的汇总信息。";
-                default -> "把题目拆成输入、状态、转移和输出四部分，逐项核对。";
-            };
-        }
-        return level == 3 ? "如果仍无进展，先阅读已解锁的解题思路，遮挡代码并用自己的话复述算法，再独立重写。"
-            : "先用题目样例复现问题，并只改动一个最可能的原因。";
+    private List<String> authoredHints(Long versionId) {
+        List<String> authored = versionService.versionHints(versionId).stream()
+            .map(ProblemVersionHint::getContent)
+            .filter(StringUtils::hasText)
+            .map(String::strip)
+            .toList();
+        return authored.isEmpty() ? DEFAULT_HINTS : authored;
     }
 
     private List<JudgeSubmission> userVersionSubmissions(Long userId, Long problemId, Long versionId) {

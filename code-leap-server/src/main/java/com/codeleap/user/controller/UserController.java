@@ -3,7 +3,9 @@ package com.codeleap.user.controller;
 import java.time.Duration;
 
 import com.codeleap.common.ApiResponse;
+import com.codeleap.user.dto.ChangeEmailRequest;
 import com.codeleap.user.dto.ChangePasswordRequest;
+import com.codeleap.user.dto.EmailChangeTicketVO;
 import com.codeleap.user.dto.EmailCodeRequest;
 import com.codeleap.user.dto.LoginRequest;
 import com.codeleap.user.dto.LoginResponse;
@@ -11,6 +13,7 @@ import com.codeleap.user.dto.RegisterRequest;
 import com.codeleap.user.dto.ResetPasswordRequest;
 import com.codeleap.user.dto.UpdateProfileRequest;
 import com.codeleap.user.dto.UserVO;
+import com.codeleap.user.dto.VerifyEmailChangeRequest;
 import com.codeleap.user.service.UserService;
 
 import jakarta.validation.Valid;
@@ -20,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,9 +59,22 @@ public class UserController {
     }
 
     @PostMapping("/email/code")
-    public ApiResponse<Void> sendEmailCode(@Valid @RequestBody EmailCodeRequest req) {
-        userService.sendEmailCode(req);
+    public ApiResponse<Void> sendEmailCode(@Valid @RequestBody EmailCodeRequest req,
+                                           Authentication authentication) {
+        Long userId = authentication != null && authentication.getPrincipal() instanceof Long id ? id : null;
+        userService.sendEmailCode(req, userId);
         return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/email/change/verify")
+    public ApiResponse<EmailChangeTicketVO> verifyEmailChange(
+            @Valid @RequestBody VerifyEmailChangeRequest req) {
+        return ApiResponse.ok(userService.verifyEmailChange(req));
+    }
+
+    @PutMapping("/email")
+    public ApiResponse<UserVO> changeEmail(@Valid @RequestBody ChangeEmailRequest req) {
+        return ApiResponse.ok(userService.changeEmail(req));
     }
 
     @PostMapping("/login")

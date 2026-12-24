@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <div class="admin-list-page">
+    <section class="admin-card">
     <div class="bar">
       <el-input v-model="keyword" placeholder="用户名或昵称" clearable class="search" @keyup.enter="search" @clear="search" />
       <el-button type="primary" @click="search">搜索</el-button>
@@ -19,14 +20,27 @@
       </el-table-column>
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-switch :model-value="row.status === 0" :loading="row._busy" @change="(v) => toggle(row, v)" />
-          <span class="state">{{ row.status === 0 ? '正常' : '禁用' }}</span>
+          <el-tooltip v-if="isAdminAccount(row)" content="管理员账号状态不可修改" placement="top">
+            <span class="state state-readonly">{{ row.status === 0 ? '正常' : '禁用' }}</span>
+          </el-tooltip>
+          <template v-else>
+            <el-switch :model-value="row.status === 0" :loading="row._busy" @change="(v) => toggle(row, v)" />
+            <span class="state">{{ row.status === 0 ? '正常' : '禁用' }}</span>
+          </template>
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="注册时间" min-width="170" />
-      <el-table-column label="操作" width="120">
+      <el-table-column label="操作" width="90" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openRoles(row)">分配角色</el-button>
+          <el-button
+            v-if="row.id !== userStore.user?.id && !row.roles?.includes('ADMIN')"
+            link
+            type="danger"
+            :loading="deletingId === row.id"
+            @click="remove(row)"
+          >
+            删除
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -39,37 +53,25 @@
       :current-page="pageNum"
       @current-change="changePage"
     />
+    </section>
 
-    <el-dialog v-model="dialog" title="分配角色" width="360px">
-      <el-checkbox-group v-model="selected">
-        <el-checkbox v-for="role in roles" :key="role.roleCode" :value="role.roleCode">
-          {{ role.roleCode }} - {{ role.roleName }}
-        </el-checkbox>
-      </el-checkbox-group>
-      <template #footer>
-        <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitRoles">保存</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { assignRoles, listRoles, listUsers, setUserStatus } from '../../api/user'
+import { deleteUser, listUsers, setUserStatus } from '../../api/user'
+import { useUserStore } from '../../stores/user'
 import { useScrollPreserver } from '../../utils/scroll'
 
 const rows = ref([])
-const roles = ref([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
 const keyword = ref('')
 const loading = ref(false)
-const saving = ref(false)
-const dialog = ref(false)
-const selected = ref([])
-const editing = ref(null)
+const deletingId = ref(null)
+const userStore = useUserStore()
 const { preserveScroll } = useScrollPreserver()
 
 async function load() {
@@ -88,12 +90,17 @@ function search() {
   load()
 }
 
+function isAdminAccount(row) {
+  return row.roles?.includes('ADMIN') ?? false
+}
+
 async function changePage(page) {
   pageNum.value = page
   await preserveScroll(load)
 }
 
 async function toggle(row, enabled) {
+  if (isAdminAccount(row)) return
   row._busy = true
   try {
     await setUserStatus(row.id, enabled ? 0 : 1)
@@ -104,35 +111,47 @@ async function toggle(row, enabled) {
   }
 }
 
-function openRoles(row) {
-  editing.value = row
-  selected.value = [...row.roles]
-  dialog.value = true
-}
-
-async function submitRoles() {
-  saving.value = true
+async function remove(row) {
   try {
-    await assignRoles(editing.value.id, selected.value)
-    ElMessage.success('角色已更新')
-    dialog.value = false
-    load()
+    await ElMessageBox.confirm(
+      `确定永久删除用户「${row.username}」？该用户的资料、会话、提交、题解、收藏、学习记录及相关缓存将全部删除，且无法恢复。`,
+      '删除用户',
+      {
+        type: 'warning',
+        confirmButtonText: '确认永久删除',
+        cancelButtonText: '取消',
+      },
+    )
+  } catch {
+    return
+  }
+  deletingId.value = row.id
+  try {
+    await deleteUser(row.id)
+    ElMessage.success('用户已永久删除')
+    if (rows.value.length === 1 && pageNum.value > 1) pageNum.value -= 1
+    await load()
   } finally {
-    saving.value = false
+    deletingId.value = null
   }
 }
 
 onMounted(async () => {
-  roles.value = await listRoles()
   await load()
 })
 </script>
 
 <style scoped>
+.admin-card { padding: 18px; border: 1px solid #e8edf7; border-radius: 16px; background: #fff; box-shadow: 0 10px 32px rgba(45,79,145,.07); }
 .bar {
   display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #edf1f8;
+  border-radius: 12px;
+  background: #f8faff;
 }
 .search {
   width: 240px;
@@ -143,6 +162,11 @@ onMounted(async () => {
 .state {
   margin-left: 8px;
   font-size: 12px;
+}
+.state-readonly {
+  margin-left: 0;
+  color: #7b8493;
+  cursor: not-allowed;
 }
 .pager {
   margin-top: 12px;

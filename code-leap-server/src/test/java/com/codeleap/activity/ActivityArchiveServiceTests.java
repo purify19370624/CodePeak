@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,9 +23,16 @@ class ActivityArchiveServiceTests {
     @Autowired
     private ActivityArchiveMapper archiveMapper;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void replaysAreIdempotentAndOnlyFirstDeliveryIncrementsDailyAggregate() {
-        long userId = 900_000L + Math.floorMod(System.nanoTime(), 90_000L);
+        String username = "archive-" + UUID.randomUUID();
+        jdbc.update("INSERT INTO sys_user (username, password, status, deleted) VALUES (?, 'hash', 0, 0)",
+            username);
+        long userId = jdbc.queryForObject(
+            "SELECT id FROM sys_user WHERE username = ?", Long.class, username);
         LocalDate date = LocalDate.of(2026, 12, 19);
         ActivityArchiveEvent event = new ActivityArchiveEvent(
             "submission:" + UUID.randomUUID(), userId, date, 2, Instant.parse("2026-12-19T04:00:00Z"));

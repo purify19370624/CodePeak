@@ -71,7 +71,27 @@ class SolutionPostFlowTests {
                 .header("Authorization", "Bearer " + bob))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content").value("记录每个端点出现的次数，最后取最大值。"))
-            .andExpect(jsonPath("$.data.mine").value(false));
+            .andExpect(jsonPath("$.data.mine").value(false))
+            .andExpect(jsonPath("$.data.viewCount").value(1))
+            .andExpect(jsonPath("$.data.likeCount").value(0));
+
+        mvc.perform(post("/answer/solutions/" + solutionId + "/like")
+                .header("Authorization", "Bearer " + bob))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.liked").value(true))
+            .andExpect(jsonPath("$.data.likeCount").value(1));
+
+        mvc.perform(get("/answer/solutions/" + solutionId)
+                .header("Authorization", "Bearer " + alice))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.viewCount").value(1))
+            .andExpect(jsonPath("$.data.likeCount").value(1));
+
+        mvc.perform(get("/answer/stats")
+                .header("Authorization", "Bearer " + alice))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalViews").value(1))
+            .andExpect(jsonPath("$.data.totalLikes").value(1));
 
         mvc.perform(get("/answer/" + problem.getId() + "/solutions")
                 .param("keyword", "端点")

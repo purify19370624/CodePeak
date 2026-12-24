@@ -15,6 +15,7 @@ public record ProblemSaveRequest(
     @NotBlank(message = "标题不能为空") @Size(max = 200, message = "标题最长 200") String title,
     @NotNull(message = "难度不能为空") @Min(value = 1, message = "难度只能是 1/2/3") @Max(value = 3, message = "难度只能是 1/2/3") Integer difficulty,
     @NotBlank(message = "题型不能为空") String type,
+    String skillCategory,
     String description,
     String inputDesc,
     String outputDesc,
@@ -28,6 +29,6 @@ public record ProblemSaveRequest(
     @Min(value = 16, message = "内存限制至少 16MB") @Max(value = 1024, message = "内存限制最多 1024MB") Integer memoryLimitMb,
     @NotBlank(message = "参考答案不能为空") @Size(max = 100000, message = "参考答案最长 100000 个字符") String referenceAnswer,
     @NotNull(message = "五语言参考答案不能为空") Map<String, String> referenceSolutions,
-    @Size(max = 5, message = "渐进提示最多 5 条") List<@Size(max = 500, message = "单条提示最长 500 个字符") String> hints
+    @Size(max = 5, message = "解题提示最多 5 条") List<@Size(max = 500, message = "单条提示最长 500 个字符") String> hints
 ) {
 }

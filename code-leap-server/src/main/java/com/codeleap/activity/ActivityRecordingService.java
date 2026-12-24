@@ -8,6 +8,8 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.codeleap.common.RedisKeyCleanup;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,6 +94,15 @@ public class ActivityRecordingService {
         } else {
             task.run();
         }
+    }
+
+    /** Removes every monthly calendar cache owned by the user. */
+    public void purgeUserCache(long userId) {
+        if (!redisEnabled) {
+            return;
+        }
+        RedisKeyCleanup.deleteByPattern(redisTemplate, "codeleap:activity:hash:" + userId + ":*");
+        RedisKeyCleanup.deleteByPattern(redisTemplate, "codeleap:activity:bitmap:" + userId + ":*");
     }
 
     private void recordAfterCommit(long userId, long submissionId, Instant occurredAt) {

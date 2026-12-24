@@ -58,6 +58,8 @@ class DailyRecommendationTaskIntegrationTests {
         assertThat(totalSubmissions).isEqualTo(3);
         assertThat(configRows).isEqualTo(1);
         assertThat(stored.getYesterdaySubmissions()).isEqualTo(3);
+        assertThat(stored.getAlgorithmMode()).isEqualTo("YESTERDAY_TOP");
+        assertThat(first.candidates()).extracting(DailyProblemRow::getId).startsWith(problem1);
         assertThat(candidates).extracting(DailyProblemRow::getId).contains(problem1, problem2);
     }
 

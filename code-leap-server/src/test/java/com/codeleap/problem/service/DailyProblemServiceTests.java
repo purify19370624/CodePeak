@@ -75,6 +75,22 @@ class DailyProblemServiceTests {
         assertThat(result.source()).isEqualTo("MYSQL_FALLBACK");
     }
 
+    @Test
+    void yesterdayTopConfigUsesSubmissionRankingFromMysqlWithoutReshuffling() {
+        DailyRecommendationMapper mapper = mock(DailyRecommendationMapper.class);
+        DailyRecommendationCacheService cache = mock(DailyRecommendationCacheService.class);
+        DailyRecommendationConfigRow row = configRow(TODAY, 1, DailyProblemVO.YESTERDAY_TOP);
+        when(cache.read(TODAY)).thenReturn(null);
+        when(mapper.selectConfigByDate(TODAY)).thenReturn(row);
+        when(mapper.selectTopProblemIds(TODAY.minusDays(1), 1)).thenReturn(List.of(2L));
+
+        DailyProblemVO result = service(mapper, cache).daily();
+
+        assertThat(result.id()).isEqualTo(2L);
+        assertThat(result.recommendations()).extracting(item -> item.id()).containsExactly(2L);
+        verify(mapper).selectTopProblemIds(TODAY.minusDays(1), 1);
+    }
+
     private static DailyProblemService service(DailyRecommendationMapper mapper,
                                                DailyRecommendationCacheService cache) {
         DailyRecommendationCandidateService candidates = mock(DailyRecommendationCandidateService.class);

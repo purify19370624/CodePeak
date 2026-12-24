@@ -80,6 +80,7 @@ test('loads the code editor on a programming problem', async ({ page }) => {
       memoryLimitMb: 256,
       tags: [],
       templates: [{ language: 'cpp', code: 'int main() { return 0; }' }],
+      hints: ['第一条提示：先核对样例输出。', '第二条提示：检查循环边界。'],
     }),
   }))
   await page.route('**/api/answer/1/access', (route) => route.fulfill({
@@ -106,10 +107,8 @@ test('loads the code editor on a programming problem', async ({ page }) => {
   await expect(page.locator('.cm-content')).toContainText('int main()')
 })
 
-test('shows inline judge diagnosis and progressive hint without leaving the problem page', async ({ page }) => {
+test('shows freely available hints before any submission', async ({ page }) => {
   await mockLoggedInUser(page)
-  let accessRequests = 0
-  let judgeRequests = 0
   await page.route('**/api/problem/1', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -127,62 +126,31 @@ test('shows inline judge diagnosis and progressive hint without leaving the prob
       memoryLimitMb: 256,
       tags: [],
       templates: [{ language: 'cpp', code: 'int main() { return 0; }' }],
+      hints: ['第一条提示：先核对样例输出。', '第二条提示：检查循环边界。'],
     }),
   }))
-  await page.route('**/api/answer/1/access', (route) => {
-    accessRequests += 1
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: ok({ unlocked: false, submissionCount: 1, completedAttempts: 1, failedAttempts: 1, availableHintCount: 1 }),
-    })
-  })
   await page.route('**/api/problem/1/test-cases', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: ok([{ id: 1, input: '1 2', output: '3' }]),
-  }))
-  await page.route('**/api/answer/1', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: ok({
-      problemId: 1,
-      content: '解题思路：直接使用加法返回结果。\n时间复杂度：O(1)\n空间复杂度：O(1)',
-      solutions: {
-        cpp: 'class Solution {\npublic:\n    long long add(long long a, long long b) {\n        return a + b;\n    }\n};',
-        java: 'class Solution { public long add(long a, long b) { return a + b; } }',
-        python: 'class Solution:\n    def add(self, a: int, b: int) -> int:\n        return a + b',
-        rust: 'impl Solution { pub fn add(a: i64, b: i64) -> i64 { a + b } }',
-        javascript: 'var add = function(a, b) { return a + b; };',
-      },
-      updateTime: null,
-    }),
   }))
   await page.route('**/api/learning/problems/1', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: ok({
       problemId: 1,
-      masteryStatus: judgeRequests > 1 ? 'LEARNING' : 'NOT_STARTED',
-      totalAttempts: 1,
-      completedAttempts: judgeRequests > 1 ? 1 : 0,
-      failedAttempts: judgeRequests > 1 ? 1 : 0,
+      masteryStatus: 'NOT_STARTED',
+      totalAttempts: 0,
+      completedAttempts: 0,
+      failedAttempts: 0,
       accepted: false,
-      latestSubmissionId: 41,
-      latestStatus: judgeRequests > 1 ? 'WA' : 'JUDGING',
-      diagnosis: judgeRequests > 1 ? {
-        category: 'WRONG_ANSWER',
-        title: '答案不一致',
-        summary: '第 1 个测试点输出与期望结果不一致。',
-        suggestion: '先用最小样例手算结果，再检查循环范围和多余输出。',
-        nextAction: 'CHECK_LOGIC',
-        failedCaseNo: 1,
-        confidence: 'HIGH',
-      } : null,
-      hintCount: 1,
-      availableHintCount: judgeRequests > 1 ? 1 : 0,
+      latestSubmissionId: null,
+      latestStatus: null,
+      diagnosis: null,
+      hintCount: 2,
+      availableHintCount: 2,
       referenceUnlocked: false,
-      nextAction: judgeRequests > 1 ? '阅读本次诊断和提示，修改代码后重新提交' : '先完成一次提交，平台会给出可解释的诊断',
+      nextAction: '先完成一次提交，平台会给出可解释的诊断',
       nextReviewAt: null,
       nextProblem: null,
       viewedHintLevels: [],
@@ -191,51 +159,136 @@ test('shows inline judge diagnosis and progressive hint without leaving the prob
   await page.route('**/api/learning/problems/1/hints/1', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: ok({ level: 1, content: '先核对样例输出是否有多余换行。' }),
+    body: ok({ level: 1, content: '第一条提示：先核对样例输出。' }),
   }))
-  await page.route('**/api/judge/submit', (route) => route.fulfill({
+  await page.route('**/api/learning/problems/1/hints/2', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: ok(41),
+    body: ok({ level: 2, content: '第二条提示：检查循环边界。' }),
   }))
-  await page.route('**/api/judge/41', (route) => {
-    judgeRequests += 1
-    const finished = judgeRequests > 1
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: ok({
-        id: 41,
-        problemId: 1,
-        language: 'cpp',
-        code: 'int main() { return 0; }',
-        status: finished ? 'WA' : 'JUDGING',
-        timeUsedMs: finished ? 3 : 0,
-        memoryUsedKb: finished ? 512 : 0,
-        errorMessage: null,
-        createTime: '2026-12-16T10:00:00',
-        finishedAt: finished ? '2026-12-16T10:00:01' : null,
-        cases: finished
-          ? [{ caseNo: 1, status: 'WA', timeUsedMs: 3, memoryUsedKb: 512, message: '输出不一致' }]
-          : [],
-      }),
-    })
-  })
 
   await page.goto('/problems/1')
-  await page.getByRole('button', { name: '提交', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'A + B' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '解题提示' })).toBeVisible()
 
-  await expect(page).toHaveURL(/\/problems\/1$/)
-  await expect(page.getByRole('heading', { name: '本次提交结果 #41' })).toBeVisible()
-  await expect(page.getByText('判题已完成，可以修改代码后直接再次提交。')).toBeVisible()
-  await expect(page.getByText('答案错误').first()).toBeVisible()
-  await expect(page.getByText('输出不一致')).toBeVisible()
-  await expect(page.getByText('第 1 个测试点输出与期望结果不一致。')).toBeVisible()
-  await expect(page.getByRole('button', { name: '查看参考答案' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '提交', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: '查看提示' }).click()
-  await expect(page.getByText('先核对样例输出是否有多余换行。')).toBeVisible()
-  await expect(page.getByRole('button', { name: '修改代码并重试' })).toBeVisible()
+  const secondHint = page.locator('.hint-item').filter({ hasText: '提示 2' })
+  await secondHint.getByRole('button', { name: '提示 2' }).click()
+  await expect(page.getByText('第二条提示：检查循环边界。')).toBeVisible()
+  const firstHint = page.locator('.hint-item').filter({ hasText: '提示 1' })
+  await firstHint.getByRole('button', { name: '提示 1' }).click()
+  await expect(page.getByText('第一条提示：先核对样例输出。')).toBeVisible()
+})
+
+test('code editor keeps operators literal and supports Tab indentation', async ({ page }) => {
+  await mockLoggedInUser(page)
+  await page.route('**/api/problem/1', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      id: 1,
+      title: '编辑测试',
+      difficulty: 1,
+      type: 'PROGRAMMING',
+      description: '测试编辑器',
+      inputDesc: '输入',
+      outputDesc: '输出',
+      sampleInput: '1 2',
+      sampleOutput: '3',
+      timeLimitMs: 1000,
+      memoryLimitMb: 256,
+      tags: [],
+      templates: [{ language: 'cpp', code: '' }],
+    }),
+  }))
+  await page.route('**/api/problem/1/test-cases**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+
+  await page.goto('/problems/1')
+  const content = page.locator('.cm-content')
+  await expect(content).toBeVisible()
+  await expect.poll(() => content.evaluate((el) => getComputedStyle(el).fontVariantLigatures)).toBe('none')
+
+  await content.click()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('a>=b')
+  const literal = (await page.locator('.cm-line').first().textContent()).replace(/\u00a0/g, ' ')
+  expect(literal).toContain('a>=b')
+  expect(literal).not.toContain('≥')
+
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('x')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('y')
+  const indented = (await page.locator('.cm-line').first().textContent()).replace(/\u00a0/g, ' ')
+  expect(indented).toContain('x    y')
+})
+
+test('solution code keeps operators literal across shared code typography', async ({ page }) => {
+  await mockLoggedInUser(page)
+  await page.route('**/api/problem/1', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      id: 1,
+      title: 'Solution typography test',
+      difficulty: 1,
+      type: 'PROGRAMMING',
+      description: 'Editor test',
+      inputDesc: 'Input',
+      outputDesc: 'Output',
+      sampleInput: '1 2',
+      sampleOutput: '3',
+      timeLimitMs: 1000,
+      memoryLimitMb: 256,
+      tags: [],
+      templates: [{ language: 'cpp', code: '' }],
+    }),
+  }))
+  await page.route('**/api/problem/1/test-cases**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  await page.route('**/api/answer/1/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({ unlocked: true, submissionCount: 1, failedAttempts: 0 }),
+  }))
+  await page.route('**/api/answer/1/solutions**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({ records: [], total: 0, current: 1, size: 10 }),
+  }))
+  await page.route('**/api/answer/1', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      problemId: 1,
+      content: 'Compare values directly.',
+      solutions: {
+        cpp: 'class Solution {\npublic:\n    bool atLeast(int a, int b) { return a >= b; }\n};',
+      },
+      updateTime: null,
+    }),
+  }))
+
+  await page.goto('/problems/1')
+  await page.locator('#problem-solution-tab').click()
+  const officialSolution = page.locator('.official-solution-row')
+  await expect(officialSolution).toBeEnabled()
+  await officialSolution.click()
+
+  const codeBlock = page.locator('.article-code pre')
+  await expect(codeBlock).toBeVisible()
+  await expect.poll(() => codeBlock.evaluate((el) => getComputedStyle(el).fontVariantLigatures)).toBe('none')
+  const solutionCode = await codeBlock.textContent()
+  expect(solutionCode).toContain('a >= b')
+  expect(solutionCode).not.toContain('\u2265')
 })
 
 test('refreshes an expired access token and retries the request', async ({ page }) => {
@@ -397,6 +450,21 @@ test('opens administrators in a separate management workspace', async ({ page })
     contentType: 'application/json',
     body: ok({ records: [], total: 0, current: 1, size: 10 }),
   }))
+  await page.route('**/api/problem/daily', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(null),
+  }))
+  await page.route('**/api/problem/favorite-folders', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  await page.route('**/api/activity/heatmap', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({ days: [] }),
+  }))
 
   await page.goto('/')
   await page.getByPlaceholder('输入用户名').fill('admin')
@@ -404,15 +472,331 @@ test('opens administrators in a separate management workspace', async ({ page })
   await page.getByRole('button', { name: '登录', exact: true }).click()
 
   await expect(page).toHaveURL(/\/admin$/)
-  await expect(page.getByRole('heading', { name: '管理后台' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '后台概览' })).toBeVisible()
   await expect(page.locator('.admin-metrics')).toContainText('100')
   await expect(page.getByRole('link', { name: '题目管理', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '题库', exact: true })).toHaveCount(0)
 
   await page.getByRole('link', { name: '用户端', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: '题库', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '题目', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '管理后台', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: '管理后台', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByRole('heading', { name: '后台概览' })).toBeVisible()
+})
+
+test('administrator downloads the problem template and uploads a completed workbook', async ({ page }) => {
+  const admin = { id: 1, username: 'admin', nickname: '管理员', roles: ['ADMIN'] }
+  await page.addInitScript(() => localStorage.setItem('token', 'admin-token'))
+  await page.route('**/api/user/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(admin),
+  }))
+  await page.route('**/api/problem/tags', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  await page.route('**/api/admin/problems**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'GET' && url.pathname === '/api/admin/problems') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({ records: [], total: 0, current: 1, size: 10 }),
+      })
+      return
+    }
+    if (request.method() === 'GET' && url.pathname === '/api/admin/problems/import-template') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: { 'Content-Disposition': "attachment; filename*=UTF-8''problem-import-template.xlsx" },
+        body: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      })
+      return
+    }
+    if (request.method() === 'POST' && url.pathname === '/api/admin/problems/import') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({ importedCount: 2, problems: [{ id: 101, title: '题目一' }, { id: 102, title: '题目二' }] }),
+      })
+      return
+    }
+    await route.fallback()
+  })
+  await page.route('**/api/admin/problem-import-jobs', async (route) => {
+    await route.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      body: ok({ jobId: 'import-job-1', status: 'QUEUED' }),
+    })
+  })
+  await page.route('**/api/admin/problem-jobs**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/admin/problem-jobs') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: ok([]) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: ok({
+        jobId: 'import-job-1', type: 'IMPORT', status: 'SUCCEEDED', totalCount: 2,
+        successCount: 2, skippedCount: 0, failedCount: 0, progressPercent: 100,
+        errorMessage: null, reportAvailable: false, retryable: false,
+      }),
+    })
+  })
+
+  await page.goto('/admin/problems')
+  await page.getByRole('button', { name: '批量导入', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '批量导入题目' })
+  await expect(dialog).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: '下载 Excel 模板', exact: true }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('题目批量导入模板.xlsx')
+
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: '批量导入测试.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('fake-xlsx'),
+  })
+  await expect(dialog.getByText('批量导入测试.xlsx')).toBeVisible()
+  await dialog.getByRole('button', { name: '开始导入', exact: true }).click()
+
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('批量导入完成：成功 2，跳过 0')).toBeVisible()
+  await expect(page.locator('.async-job-row')).toHaveCount(0, { timeout: 6000 })
+})
+
+test('administrator selects problems and publishes them in one batch', async ({ page }) => {
+  const admin = { id: 1, username: 'admin', nickname: '管理员', roles: ['ADMIN'] }
+  const problemRows = [
+    { id: 612, problemNo: 0, title: '待发布题', difficulty: 1, type: 'PROGRAMMING', tags: [], versionId: null, createTime: '2026-12-20T10:00:00' },
+    { id: 613, problemNo: 102, title: '已发布题', difficulty: 2, type: 'PROGRAMMING', tags: [], versionId: 501, createTime: '2026-12-20T10:01:00' },
+  ]
+  await page.addInitScript(() => localStorage.setItem('token', 'admin-token'))
+  await page.route('**/api/user/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(admin),
+  }))
+  await page.route('**/api/problem/tags', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  let publishBody = null
+  await page.route('**/api/admin/problems**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'GET' && url.pathname === '/api/admin/problems') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({ records: problemRows, total: 2, current: 1, size: 10 }),
+      })
+      return
+    }
+    if (request.method() === 'POST' && url.pathname === '/api/admin/problems/batch-publish') {
+      publishBody = request.postDataJSON()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({
+          publishedCount: 1,
+          skippedCount: 1,
+          failedCount: 0,
+          results: [
+            { problemId: 612, title: '待发布题', success: true, published: true, versionId: 600, problemNo: 103, message: '验题通过并已发布' },
+            { problemId: 613, title: '已发布题', success: true, published: false, versionId: 501, problemNo: 102, message: '已发布，无需重复操作' },
+          ],
+        }),
+      })
+      return
+    }
+    await route.fallback()
+  })
+  await page.route('**/api/admin/problem-publish-jobs', async (route) => {
+    publishBody = route.request().postDataJSON()
+    await route.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      body: ok({ jobId: 'publish-job-1', status: 'QUEUED' }),
+    })
+  })
+  await page.route('**/api/admin/problem-jobs**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/admin/problem-jobs') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: ok([]) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: ok({
+        jobId: 'publish-job-1', type: 'PUBLISH', status: 'SUCCEEDED', totalCount: 2,
+        successCount: 1, skippedCount: 1, failedCount: 0, progressPercent: 100,
+        errorMessage: null, reportAvailable: false, retryable: false,
+      }),
+    })
+  })
+
+  await page.goto('/admin/problems')
+  await expect(page.getByRole('columnheader', { name: '题号', exact: true })).toBeVisible()
+  const checkboxes = page.locator('.el-table__body .el-checkbox')
+  await checkboxes.nth(0).click()
+  await checkboxes.nth(1).click()
+  const batchButton = page.getByRole('button', { name: /批量发布/ })
+  await expect(batchButton).toContainText('2')
+  await batchButton.click()
+  await page.getByRole('button', { name: '创建发布任务', exact: true }).click()
+
+  await expect.poll(() => publishBody?.problemIds).toEqual([612, 613])
+  await expect(page.getByText('批量发布完成：成功 1，跳过 1')).toBeVisible()
+  await expect(page.locator('.async-job-row')).toHaveCount(0, { timeout: 6000 })
+})
+
+test('administrator keeps batch selection across problem pages', async ({ page }) => {
+  const admin = { id: 1, username: 'admin', nickname: 'Admin', roles: ['ADMIN'] }
+  const firstPage = [{ id: 701, problemNo: 1, title: 'First page problem', difficulty: 1, type: 'PROGRAMMING', tags: [], versionId: 1, createTime: '2026-12-20T10:00:00' }]
+  const secondPage = [{ id: 702, problemNo: 11, title: 'Second page problem', difficulty: 1, type: 'PROGRAMMING', tags: [], versionId: 11, createTime: '2026-12-20T10:01:00' }]
+  await page.addInitScript(() => localStorage.setItem('token', 'admin-token'))
+  await page.route('**/api/user/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(admin),
+  }))
+  await page.route('**/api/problem/tags', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  let publishBody = null
+  await page.route('**/api/admin/problems**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/admin/problems') {
+      const pageNum = Number(url.searchParams.get('pageNum') || 1)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({ records: pageNum === 2 ? secondPage : firstPage, total: 11, current: pageNum, size: 10 }),
+      })
+      return
+    }
+    await route.fallback()
+  })
+  await page.route('**/api/admin/problem-publish-jobs', async (route) => {
+    publishBody = route.request().postDataJSON()
+    await route.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      body: ok({ jobId: 'cross-page-job', status: 'QUEUED' }),
+    })
+  })
+  await page.route('**/api/admin/problem-jobs**', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/admin/problem-jobs') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: ok([]) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: ok({
+        jobId: 'cross-page-job', type: 'PUBLISH', status: 'SUCCEEDED', totalCount: 2,
+        successCount: 2, skippedCount: 0, failedCount: 0, progressPercent: 100,
+        errorMessage: null, reportAvailable: false, retryable: false,
+      }),
+    })
+  })
+
+  await page.goto('/admin/problems')
+  await expect(page.getByText('First page problem', { exact: true })).toBeVisible()
+  await page.locator('.el-table__body .el-checkbox').first().click()
+  await page.locator('.el-pager li.number').filter({ hasText: '2' }).click()
+  await expect(page.getByText('Second page problem', { exact: true })).toBeVisible()
+  await page.locator('.el-table__body .el-checkbox').first().click()
+
+  const batchButton = page.getByRole('button', { name: /批量发布/ })
+  await expect(batchButton).toContainText('2')
+  await batchButton.click()
+  await page.getByRole('button', { name: '创建发布任务', exact: true }).click()
+  await expect.poll(() => publishBody?.problemIds).toEqual([701, 702])
+})
+
+test('administrator selects problems and deletes them in one batch', async ({ page }) => {
+  const admin = { id: 1, username: 'admin', nickname: '管理员', roles: ['ADMIN'] }
+  const problemRows = [
+    { id: 612, problemNo: -1, title: '待删除题一', difficulty: 1, type: 'PROGRAMMING', tags: [], versionId: null, createTime: '2026-12-20T10:00:00' },
+    { id: 613, problemNo: 102, title: '待删除题二', difficulty: 2, type: 'PROGRAMMING', tags: [], versionId: 501, createTime: '2026-12-20T10:01:00' },
+  ]
+  await page.addInitScript(() => localStorage.setItem('token', 'admin-token'))
+  await page.route('**/api/user/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(admin),
+  }))
+  await page.route('**/api/problem/tags', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  await page.route('**/api/admin/problem-jobs**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  let deleteBody = null
+  await page.route('**/api/admin/problems**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'GET' && url.pathname === '/api/admin/problems') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({ records: problemRows, total: 2, current: 1, size: 10 }),
+      })
+      return
+    }
+    if (request.method() === 'POST' && url.pathname === '/api/admin/problems/batch-delete') {
+      deleteBody = request.postDataJSON()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: ok({
+          deletedCount: 2,
+          failedCount: 0,
+          results: [
+            { problemId: 612, title: '待删除题一', success: true, message: '已删除' },
+            { problemId: 613, title: '待删除题二', success: true, message: '已删除' },
+          ],
+        }),
+      })
+      return
+    }
+    await route.fallback()
+  })
+
+  await page.goto('/admin/problems')
+  await expect(page.getByRole('columnheader', { name: '题号', exact: true })).toBeVisible()
+  const checkboxes = page.locator('.el-table__body .el-checkbox')
+  await checkboxes.nth(0).click()
+  await checkboxes.nth(1).click()
+  const deleteButton = page.getByRole('button', { name: /批量删除/ })
+  await expect(deleteButton).toContainText('2')
+  await deleteButton.click()
+  await page.getByRole('button', { name: '确认删除', exact: true }).click()
+
+  await expect.poll(() => deleteBody?.problemIds).toEqual([612, 613])
+  await expect(page.getByText('已删除 2 道题目')).toBeVisible()
 })
 
 test('supports email verification for registration, code login and password reset', async ({ page }) => {

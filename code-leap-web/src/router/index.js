@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
 import { useUserStore } from '../stores/user'
+import { isAdminPortal } from '../utils/portal'
 
 export const routes = [
+  { path: '/admin/login', name: 'admin-login', meta: { public: true, adminLogin: true }, component: () => import('../views/auth/LoginView.vue') },
   { path: '/login', name: 'login', meta: { public: true }, component: () => import('../views/auth/LoginView.vue') },
   { path: '/register', name: 'register', meta: { public: true }, component: () => import('../views/auth/RegisterView.vue') },
   { path: '/forgot-password', name: 'forgot-password', meta: { public: true }, component: () => import('../views/auth/ForgotPasswordView.vue') },
@@ -39,19 +41,32 @@ const router = createRouter({
 
 // 守卫：有本地用户摘要时立即放行，由布局在后台校验；缺少摘要时才阻塞获取。
 router.beforeEach(async (to) => {
+  const adminPortal = isAdminPortal()
+  if (adminPortal && !to.path.startsWith('/admin')) {
+    return { name: 'admin-login' }
+  }
+  if (!adminPortal && to.path.startsWith('/admin')) {
+    return { name: 'login' }
+  }
   if (to.meta.public) return true
   const store = useUserStore()
   if (!store.isLogin && !(await store.restoreSession())) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return { name: adminPortal ? 'admin-login' : 'login', query: { redirect: to.fullPath } }
   }
   if (!store.user) {
     try {
       await store.fetchMe()
     } catch {
-      return { name: 'login', query: { redirect: to.fullPath } }
+      return { name: adminPortal ? 'admin-login' : 'login', query: { redirect: to.fullPath } }
     }
   }
-  if (to.meta.admin && !store.isAdmin) return { name: 'problem-list' }
+  if (to.meta.admin && !store.isAdmin) {
+    if (adminPortal) {
+      await store.logout()
+      return { name: 'admin-login' }
+    }
+    return { name: 'problem-list' }
+  }
   return true
 })
 

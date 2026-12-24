@@ -1,5 +1,6 @@
 package com.codeleap.user.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.mybatisflex.annotation.Column;
@@ -21,6 +22,12 @@ public class SysUser {
     private String nickname;
     private String email;
     private String avatar;
+    private String signature;
+    private String location;
+    private LocalDate birthday;
+    private String workExperience;
+    private String educationExperience;
+    private String skillTags;
     private Integer gender;
     private Integer status;
     private LocalDateTime lastLoginTime;

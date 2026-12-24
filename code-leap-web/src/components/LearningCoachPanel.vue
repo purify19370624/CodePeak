@@ -30,14 +30,23 @@
         <strong>{{ learning.nextAction }}</strong>
       </div>
 
-      <div v-if="learning.availableHintCount > 0" class="hint-area">
+      <div v-if="learning.hintCount > 0" class="hint-area">
         <div class="hint-toolbar">
           <div>
             <strong>提示</strong>
-            <span>已显示 {{ learning.availableHintCount }} / {{ learning.hintCount }} 条</span>
+            <span>共 {{ learning.hintCount }} 条，可随时查看，不限顺序</span>
           </div>
-          <el-button type="primary" plain :loading="hintLoading" @click="openNextHint">
-            查看提示
+        </div>
+        <div class="hint-actions">
+          <el-button
+            v-for="level in hintLevels"
+            :key="level"
+            type="primary"
+            plain
+            :loading="hintLoadingLevel === level"
+            @click="openHint(level)"
+          >
+            提示 {{ level }}
           </el-button>
         </div>
         <div v-for="item in revealedHints" :key="item.level" class="hint-item">
@@ -67,11 +76,12 @@ const props = defineProps({ problemId: { type: [Number, String], required: true 
 const emit = defineEmits(['retry', 'loaded'])
 
 const loading = ref(false)
-const hintLoading = ref(false)
+const hintLoadingLevel = ref(null)
 const error = ref('')
 const learning = ref(null)
 const revealedHints = ref([])
 let requestNo = 0
+const hintLevels = computed(() => Array.from({ length: learning.value?.hintCount || 0 }, (_, index) => index + 1))
 
 const masteryMeta = computed(() => {
   switch (learning.value?.masteryStatus) {
@@ -100,21 +110,17 @@ async function refresh() {
   }
 }
 
-async function openNextHint() {
+async function openHint(level) {
   if (!learning.value) return
-  const viewed = new Set(revealedHints.value.map((item) => item.level))
-  const next = Array.from({ length: learning.value.availableHintCount }, (_, index) => index + 1)
-    .find((level) => !viewed.has(level))
-  if (!next) {
-    ElMessage.info('当前已开放的提示都已显示')
+  if (revealedHints.value.some((item) => item.level === level)) {
     return
   }
-  hintLoading.value = true
+  hintLoadingLevel.value = level
   try {
-    const hint = await getLearningHint(props.problemId, next)
+    const hint = await getLearningHint(props.problemId, level)
     revealedHints.value.push(hint)
   } finally {
-    hintLoading.value = false
+    if (hintLoadingLevel.value === level) hintLoadingLevel.value = null
   }
 }
 
@@ -141,7 +147,7 @@ defineExpose({ refresh })
 .coach :deep(.el-card__body) {
   padding: 18px;
 }
-.coach-head, .diagnosis-title, .next-action, .hint-toolbar, .coach-actions, .hint-item {
+.coach-head, .diagnosis-title, .next-action, .hint-toolbar, .hint-actions, .coach-actions, .hint-item {
   display: flex; align-items: center; gap: 10px;
 }
 .coach-head, .hint-toolbar { justify-content: space-between; }
@@ -172,6 +178,7 @@ defineExpose({ refresh })
 .hint-toolbar { align-items: flex-start; }
 .hint-toolbar strong { font-size: 12px; }
 .hint-toolbar span { display: block; margin-top: 3px; color: var(--cl-text-secondary); font-size: 11px; }
+.hint-actions { display: flex; margin-top: 10px; flex-wrap: wrap; gap: 8px; }
 .hint-item { margin-top: 10px; align-items: flex-start; font-size: 12px; line-height: 1.6; }
 .coach-actions { flex-wrap: wrap; }
 .review-time { color: var(--cl-text-secondary); font-size: 11px; }

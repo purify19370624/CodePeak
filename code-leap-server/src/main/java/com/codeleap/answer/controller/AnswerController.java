@@ -5,6 +5,8 @@ import com.codeleap.answer.dto.ProblemSolutionCreateRequest;
 import com.codeleap.answer.dto.ProblemSolutionDetailVO;
 import com.codeleap.answer.dto.ProblemSolutionSummaryVO;
 import com.codeleap.answer.dto.ReferenceAnswerVO;
+import com.codeleap.answer.dto.SolutionInteractionStatsVO;
+import com.codeleap.answer.dto.SolutionLikeVO;
 import com.codeleap.answer.service.AnswerService;
 import com.codeleap.answer.service.ProblemSolutionService;
 import com.codeleap.common.ApiResponse;
@@ -61,6 +63,16 @@ public class AnswerController {
     @GetMapping("/solutions/{solutionId}")
     public ApiResponse<ProblemSolutionDetailVO> solution(Authentication auth, @PathVariable Long solutionId) {
         return ApiResponse.ok(solutionService.get((Long) auth.getPrincipal(), solutionId));
+    }
+
+    @PostMapping("/solutions/{solutionId}/like")
+    public ApiResponse<SolutionLikeVO> toggleSolutionLike(Authentication auth, @PathVariable Long solutionId) {
+        return ApiResponse.ok(solutionService.toggleLike((Long) auth.getPrincipal(), solutionId));
+    }
+
+    @GetMapping("/stats")
+    public ApiResponse<SolutionInteractionStatsVO> solutionStats(Authentication auth) {
+        return ApiResponse.ok(solutionService.stats((Long) auth.getPrincipal()));
     }
 
     @PostMapping("/{problemId}/solutions")

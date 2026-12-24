@@ -1,6 +1,7 @@
 <template>
   <div class="problem-page">
     <SnowfallEffect />
+    <ThemeToggle />
 
     <div class="catalog-shell">
       <aside class="side-rail">
@@ -54,18 +55,32 @@
             >
               <div class="lists-collapse-inner">
                 <div v-for="folder in favoriteFolders" :key="folder.id" class="favorite-folder">
-                  <button
-                    class="folder-toggle"
-                    type="button"
-                    :aria-expanded="expandedFolderIds.has(folder.id)"
-                    @click="toggleFolder(folder.id)"
-                  >
-                    <svg :class="{ open: expandedFolderIds.has(folder.id) }" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                      <path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <strong>{{ folder.name }}</strong>
-                    <span>{{ folder.problemCount }}</span>
-                  </button>
+                  <div class="folder-heading">
+                    <button
+                      class="folder-toggle"
+                      type="button"
+                      :aria-expanded="expandedFolderIds.has(folder.id)"
+                      @click="toggleFolder(folder.id)"
+                    >
+                      <svg :class="{ open: expandedFolderIds.has(folder.id) }" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                        <path d="m5 3 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                      <strong>{{ folder.name }}</strong>
+                      <span>{{ folder.problemCount }}</span>
+                    </button>
+                    <button
+                      class="folder-delete"
+                      type="button"
+                      :disabled="deletingFolderId === folder.id"
+                      :aria-label="`删除收藏夹 ${folder.name}`"
+                      :title="deletingFolderId === folder.id ? '正在删除' : '删除收藏夹'"
+                      @click="deleteFolder(folder)"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.5 5h9M6 5V3.5h4V5m-5 0 .5 7.5h5L11 5M6.5 7v3.5M9.5 7v3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
                   <div class="folder-collapse" :class="{ open: expandedFolderIds.has(folder.id) }">
                     <div class="folder-collapse-inner">
                       <div v-if="folder.problems.length" class="favorite-list">
@@ -101,6 +116,9 @@
             </button>
             <router-link class="mobile-brand" to="/">CodeLeap</router-link>
             <div class="catalog-actions-right">
+              <a v-if="store.isAdmin" class="admin-workspace-link" :href="adminPortalUrl('/admin')">
+                管理后台
+              </a>
               <el-dropdown trigger="click" @command="onUserCommand">
                 <button class="action-user" type="button" aria-label="打开用户菜单">
                   <el-avatar :size="32" :src="store.user?.avatar">{{ userInitial }}</el-avatar>
@@ -110,6 +128,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="profile">个人主页</el-dropdown-item>
+                    <el-dropdown-item v-if="store.isAdmin" command="admin">管理后台</el-dropdown-item>
                     <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -126,9 +145,6 @@
                   <button v-if="query.keyword" type="button" aria-label="清空搜索" @click="clearKeyword">×</button>
                 </div>
                 <button class="search-action" type="button" @click="search">搜索</button>
-                <el-select v-model="query.type" placeholder="题目类型" clearable class="type-select" aria-label="筛选题目类型" @change="search">
-                  <el-option v-for="item in PROBLEM_TYPES" :key="item.value" :label="item.label" :value="item.value" />
-                </el-select>
                 <el-select v-model="query.difficulty" placeholder="难度" clearable class="difficulty-select" aria-label="筛选难度" @change="search">
                   <el-option v-for="item in DIFFICULTIES" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
@@ -140,15 +156,14 @@
 
               <div v-if="activeFilterCount" class="active-filters">
                 <button v-if="query.difficulty !== null" type="button" @click="setDifficulty(null)">{{ difficultyOf(query.difficulty).label }} <b>×</b></button>
-                <button v-if="query.type" type="button" @click="setType(null)">{{ typeLabel(query.type) }} <b>×</b></button>
                 <button v-if="query.tagId !== null" type="button" @click="setTag(null)">{{ selectedTagName }} <b>×</b></button>
               </div>
 
-              <div class="list-summary">
-                <span><strong>{{ total }}</strong> 道题目</span>
-                <span>{{ currentTagTitle }}</span>
-              </div>
-
+              <div
+                ref="problemListViewport"
+                class="problem-list-viewport"
+                @scroll.passive="handleListScroll"
+              >
               <div v-if="loading && !rows.length" class="loading-list" aria-label="题目加载中">
                 <div v-for="item in 8" :key="item">
                   <span class="cl-skeleton dot" /><span class="cl-skeleton number" />
@@ -177,10 +192,9 @@
                   @keydown.enter="openProblem(row)"
                 >
                   <span class="status-dot" title="待尝试" aria-label="待尝试" />
-                  <span class="row-number">{{ row.problemNo ?? Math.max(1, total - ((pageNum - 1) * pageSize + index)) }}.</span>
+                  <span class="row-number">{{ row.problemNo ?? Math.max(1, total - index) }}.</span>
                   <div class="row-title-wrap">
                     <router-link class="problem-title" :to="`/problems/${row.id}`" @click.stop>{{ row.title }}</router-link>
-                    <span class="row-type">{{ typeLabel(row.type) }}</span>
                   </div>
                   <div v-if="row.tags?.length" class="row-tags" :title="row.tags.map((tag) => tag.name).join('、')">
                     <span v-for="tag in row.tags.slice(0, 2)" :key="tag.id || tag.name">{{ tag.name }}</span>
@@ -227,21 +241,42 @@
                 <el-button @click="reset">查看全部题目</el-button>
               </div>
 
-              <footer v-if="total > 0" class="list-footer">
-                <el-pagination background layout="prev, pager, next" :total="total" :page-size="pageSize" :current-page="pageNum" @current-change="changePage" />
-                <span>第 {{ pageNum }} / {{ Math.ceil(total / pageSize) }} 页</span>
+              <footer v-if="total > 0" ref="loadMoreTrigger" class="list-footer" aria-live="polite">
+                <span class="list-count">已显示 {{ rows.length }} / {{ total }} 题</span>
+                <button v-if="loadMoreError" class="load-more-retry" type="button" @click="retryLoadMore">
+                  加载失败，点击重试
+                </button>
+                <span v-else-if="loadingMore" class="load-more-state">
+                  <i aria-hidden="true" />正在加载更多题目…
+                </span>
+                <span v-else-if="!hasMore" class="load-more-state finished">已经到底了</span>
+                <span v-else class="load-more-state">继续向下滚动加载更多</span>
               </footer>
+              </div>
             </section>
 
             <aside class="right-rail">
               <section class="daily-card">
                 <header>
                   <div><strong>每日 {{ dailyProblem?.limitN || 1 }} 题</strong><span>{{ todayLabel }}</span></div>
-                  <span class="daily-mark">⌁</span>
                 </header>
                 <div class="mini-calendar" aria-label="本月日历">
                   <span v-for="weekday in weekdays" :key="weekday" class="weekday">{{ weekday }}</span>
-                  <span v-for="(day, index) in calendarCells" :key="index" :class="{ blank: !day, today: day === todayDate }">{{ day }}</span>
+                  <span
+                    v-for="(cell, index) in calendarCells"
+                    :key="index"
+                    :class="{
+                      blank: !cell,
+                      today: cell?.day === todayDate,
+                      'has-submission': cell?.hasSubmission,
+                      'no-submission': cell?.showStatus && !cell.hasSubmission,
+                    }"
+                  >
+                    <template v-if="cell">
+                      <b>{{ cell.day }}</b>
+                      <i v-if="cell.showStatus" class="calendar-status-dot" />
+                    </template>
+                  </span>
                 </div>
                 <div v-if="dailyProblem" class="daily-body">
                   <span class="difficulty-label" :class="difficultyTone(dailyProblem.difficulty)">{{ difficultyOf(dailyProblem.difficulty).label }}</span>
@@ -283,11 +318,22 @@
           <router-link to="/analytics" @click="mobileMenuOpen = false">学情分析</router-link>
           <router-link to="/recommendation" @click="mobileMenuOpen = false">推荐练习</router-link>
           <router-link to="/profile" @click="mobileMenuOpen = false">个人主页</router-link>
+          <a v-if="store.isAdmin" :href="adminPortalUrl('/admin')" @click="mobileMenuOpen = false">管理后台</a>
         </nav>
         <section class="mobile-panel-favorites">
           <h3>我的题单 <span>{{ favoriteCount }}</span></h3>
           <div v-for="folder in favoriteFolders" :key="folder.id" class="mobile-folder-group">
-            <h4>{{ folder.name }} <span>{{ folder.problemCount }}</span></h4>
+            <h4>
+              <span class="mobile-folder-name">{{ folder.name }} <i>{{ folder.problemCount }}</i></span>
+              <button
+                type="button"
+                :disabled="deletingFolderId === folder.id"
+                :aria-label="`删除收藏夹 ${folder.name}`"
+                @click="deleteFolder(folder)"
+              >
+                删除
+              </button>
+            </h4>
             <router-link v-for="item in folder.problems" :key="item.id" :to="`/problems/${item.id}`" @click="mobileMenuOpen = false">
               <i :class="difficultyTone(item.difficulty)" /><template v-if="item.problemNo != null">#{{ item.problemNo }} </template>{{ item.title }}
             </router-link>
@@ -318,9 +364,12 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SnowfallEffect from '../../components/SnowfallEffect.vue'
+import ThemeToggle from '../../components/ThemeToggle.vue'
+import { getActivityHeatmap } from '../../api/activity'
 import {
   addFavoriteToFolder,
   createFavoriteFolder,
+  deleteFavoriteFolder,
   getDailyProblem,
   listFavoriteFolders,
   listProblems,
@@ -328,8 +377,8 @@ import {
   removeFavoriteFromFolder,
 } from '../../api/problem'
 import { useUserStore } from '../../stores/user'
-import { DIFFICULTIES, PROBLEM_TYPES, difficultyOf, typeLabel } from '../../utils/problem'
-import { useScrollPreserver } from '../../utils/scroll'
+import { adminPortalUrl } from '../../utils/portal'
+import { DIFFICULTIES, difficultyOf } from '../../utils/problem'
 
 const route = useRoute()
 const router = useRouter()
@@ -342,7 +391,11 @@ const total = ref(0)
 const pageNum = ref(1)
 const pageSize = 12
 const loading = ref(false)
+const loadingMore = ref(false)
 const errorMessage = ref('')
+const loadMoreError = ref('')
+const loadMoreTrigger = ref(null)
+const problemListViewport = ref(null)
 const searchInput = ref(null)
 const mobileMenuOpen = ref(false)
 const favoriteFolders = ref([])
@@ -354,49 +407,125 @@ const folderDialogOpen = ref(false)
 const newFolderName = ref('')
 const pendingFolderProblemId = ref(null)
 const creatingFolder = ref(false)
-const query = reactive({ keyword: '', difficulty: null, type: null, tagId: null })
-const { preserveScroll } = useScrollPreserver()
+const deletingFolderId = ref(null)
+const query = reactive({ keyword: '', difficulty: null, tagId: null })
+let requestSequence = 0
 
 const displayName = computed(() => store.user?.nickname || store.user?.username || '用户')
 const userInitial = computed(() => displayName.value.slice(0, 1).toUpperCase())
-const activeFilterCount = computed(() => [query.difficulty !== null, Boolean(query.type), query.tagId !== null && query.tagId !== ''].filter(Boolean).length)
+const activeFilterCount = computed(() => [query.difficulty !== null, query.tagId !== null && query.tagId !== ''].filter(Boolean).length)
 const selectedTagName = computed(() => tags.value.find((tag) => tag.id === query.tagId)?.name || `知识点 #${query.tagId}`)
-const currentTagTitle = computed(() => query.tagId === null ? '按题号排序' : selectedTagName.value)
 const favoriteIds = computed(() => new Set(
   favoriteFolders.value.flatMap((folder) => folder.problems.map((item) => item.id)),
 ))
 const favoriteCount = computed(() => favoriteIds.value.size)
+const hasMore = computed(() => total.value > 0 && pageNum.value * pageSize < total.value)
 const todayLabel = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date())
 const todayDate = new Date().getDate()
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
-const calendarCells = (() => {
+const monthSubmissionDates = ref(new Set())
+const calendarStatusLoaded = ref(false)
+const calendarCells = computed(() => {
   const now = new Date()
   const firstWeekday = new Date(now.getFullYear(), now.getMonth(), 1).getDay()
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  return [...Array.from({ length: firstWeekday }, () => null), ...Array.from({ length: days }, (_, index) => index + 1)]
-})()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const dates = Array.from({ length: days }, (_, index) => {
+    const day = index + 1
+    const date = `${now.getFullYear()}-${month}-${String(day).padStart(2, '0')}`
+    return {
+      day,
+      showStatus: calendarStatusLoaded.value && day <= todayDate,
+      hasSubmission: monthSubmissionDates.value.has(date),
+    }
+  })
+  return [...Array.from({ length: firstWeekday }, () => null), ...dates]
+})
 
 async function load() {
+  const sequence = ++requestSequence
   loading.value = true
+  loadingMore.value = false
   errorMessage.value = ''
+  loadMoreError.value = ''
+  pageNum.value = 1
+  rows.value = []
+  total.value = 0
+  if (problemListViewport.value) problemListViewport.value.scrollTop = 0
   try {
     const page = await listProblems({
-      pageNum: pageNum.value,
+      pageNum: 1,
       pageSize,
       keyword: query.keyword.trim() || undefined,
       difficulty: query.difficulty ?? undefined,
-      type: query.type || undefined,
+      type: 'PROGRAMMING',
       tagId: query.tagId === '' ? undefined : (query.tagId ?? undefined),
     })
+    if (sequence !== requestSequence) return
     rows.value = page.records || []
     total.value = page.total || 0
   } catch (error) {
-    rows.value = []
-    total.value = 0
+    if (sequence !== requestSequence) return
     errorMessage.value = error?.message || '请检查网络连接后重试'
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) {
+      loading.value = false
+      await nextTick()
+      loadMoreIfNearViewport()
+    }
   }
+}
+
+async function loadMore() {
+  if (loading.value || loadingMore.value || !hasMore.value || loadMoreError.value) return
+  const sequence = requestSequence
+  const nextPage = pageNum.value + 1
+  loadingMore.value = true
+  loadMoreError.value = ''
+  try {
+    const page = await listProblems({
+      pageNum: nextPage,
+      pageSize,
+      keyword: query.keyword.trim() || undefined,
+      difficulty: query.difficulty ?? undefined,
+      type: 'PROGRAMMING',
+      tagId: query.tagId === '' ? undefined : (query.tagId ?? undefined),
+    })
+    if (sequence !== requestSequence) return
+    const knownIds = new Set(rows.value.map((row) => row.id))
+    const incoming = (page.records || []).filter((row) => !knownIds.has(row.id))
+    rows.value = [...rows.value, ...incoming]
+    total.value = page.total ?? total.value
+    pageNum.value = nextPage
+  } catch (error) {
+    if (sequence !== requestSequence) return
+    loadMoreError.value = error?.message || '更多题目加载失败，请重试'
+  } finally {
+    if (sequence === requestSequence) {
+      loadingMore.value = false
+      await nextTick()
+      loadMoreIfNearViewport()
+    }
+  }
+}
+
+function loadMoreIfNearViewport() {
+  if (loading.value || loadingMore.value || !hasMore.value || loadMoreError.value) return
+  const viewport = problemListViewport.value
+  const trigger = loadMoreTrigger.value
+  if (viewport && trigger
+    && trigger.getBoundingClientRect().top <= viewport.getBoundingClientRect().bottom + 160) {
+    loadMore()
+  }
+}
+
+function handleListScroll() {
+  loadMoreIfNearViewport()
+}
+
+function retryLoadMore() {
+  loadMoreError.value = ''
+  loadMore()
 }
 
 async function loadDailyProblem() {
@@ -407,6 +536,19 @@ async function loadDailyProblem() {
     dailyProblem.value = null
   } finally {
     dailyLoading.value = false
+  }
+}
+
+async function loadActivityCalendar() {
+  try {
+    const heatmap = await getActivityHeatmap()
+    monthSubmissionDates.value = new Set(
+      (heatmap?.days || []).filter((day) => day.count > 0).map((day) => day.date),
+    )
+  } catch {
+    monthSubmissionDates.value = new Set()
+  } finally {
+    calendarStatusLoaded.value = true
   }
 }
 
@@ -465,6 +607,35 @@ async function removeFromFolder(folder, item) {
   await toggleProblemInFolder(item, folder)
 }
 
+async function deleteFolder(folder) {
+  if (deletingFolderId.value === folder.id) return
+  const detail = folder.problemCount
+    ? `收藏夹中的 ${folder.problemCount} 道题会从该收藏夹移除，题目本身不会被删除。`
+    : '删除后无法恢复。'
+  try {
+    await ElMessageBox.confirm(`确定删除收藏夹「${folder.name}」？${detail}`, '删除收藏夹', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  deletingFolderId.value = folder.id
+  try {
+    await deleteFavoriteFolder(folder.id)
+    const next = new Set(expandedFolderIds.value)
+    next.delete(folder.id)
+    expandedFolderIds.value = next
+    ElMessage.success('收藏夹已删除')
+    await loadFavoriteFolders()
+  } catch {
+    // 请求层负责展示错误，保留当前收藏夹。
+  } finally {
+    deletingFolderId.value = null
+  }
+}
+
 function openNewFolder(problem) {
   pendingFolderProblemId.value = problem?.id ?? null
   newFolderName.value = ''
@@ -503,17 +674,12 @@ function search() {
 }
 
 function reset() {
-  Object.assign(query, { keyword: '', difficulty: null, type: null, tagId: null })
+  Object.assign(query, { keyword: '', difficulty: null, tagId: null })
   search()
 }
 
 function setDifficulty(value) {
   query.difficulty = value
-  search()
-}
-
-function setType(value) {
-  query.type = value
   search()
 }
 
@@ -525,11 +691,6 @@ function setTag(value) {
 function clearKeyword() {
   query.keyword = ''
   search()
-}
-
-async function changePage(page) {
-  pageNum.value = page
-  await preserveScroll(load)
 }
 
 function openProblem(row) {
@@ -556,6 +717,7 @@ async function focusSearchFromQuery() {
 async function onUserCommand(command) {
   mobileMenuOpen.value = false
   if (command === 'profile') router.push('/profile')
+  else if (command === 'admin') window.location.assign(adminPortalUrl('/admin'))
   else if (command === 'logout') {
     await store.logout()
     await router.push('/login')
@@ -569,7 +731,7 @@ onMounted(async () => {
   } catch {
     tags.value = []
   }
-  await Promise.all([load(), loadDailyProblem(), loadFavoriteFolders(), focusSearchFromQuery()])
+  await Promise.all([load(), loadDailyProblem(), loadActivityCalendar(), loadFavoriteFolders(), focusSearchFromQuery()])
 })
 </script>
 
@@ -769,11 +931,19 @@ onMounted(async () => {
   margin-top: 2px;
 }
 
+.folder-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
 .folder-toggle {
   display: flex;
-  width: 100%;
+  min-width: 0;
   min-height: 32px;
   padding: 0 5px;
+  flex: 1;
   align-items: center;
   gap: 5px;
   border: 0;
@@ -797,6 +967,26 @@ onMounted(async () => {
 .folder-toggle svg.open { transform: rotate(90deg); }
 .folder-toggle strong { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .folder-toggle span { margin-left: auto; color: #9aa0a7; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+.folder-delete {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  color: #a0a6ad;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.folder-delete svg { width: 13px; height: 13px; }
+.folder-delete:hover, .folder-delete:focus-visible { color: #df3935; background: #fff0ef; opacity: 1; }
+.folder-delete:focus-visible { outline: 2px solid rgba(223, 57, 53, 0.25); outline-offset: 1px; }
+.folder-delete:disabled { cursor: wait; opacity: 0.35; }
 
 .favorite-list {
   display: grid;
@@ -917,6 +1107,18 @@ onMounted(async () => {
 .catalog-actions-right > button,
 .catalog-actions-right > a { width: 32px; justify-content: center; }
 
+.catalog-actions-right > .admin-workspace-link {
+  width: auto;
+  padding: 0 11px;
+  border: 1px solid var(--cl-border);
+  border-radius: 8px;
+  background: #f5f5f5;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
 .catalog-actions-right > button:hover,
 .catalog-actions-right > a:hover { color: #111; background: #f2f3f5; border-radius: 50%; }
 .catalog-actions-right svg { width: 19px; height: 19px; }
@@ -948,7 +1150,24 @@ onMounted(async () => {
   gap: 28px;
 }
 
-.problem-center { min-width: 0; }
+.problem-center {
+  display: flex;
+  height: calc(100dvh - 110px);
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.problem-list-viewport {
+  min-height: 0;
+  padding-right: 4px;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #d9dde2 transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
 
 .problem-tools { display: flex; margin-bottom: 10px; align-items: center; gap: 8px; }
 .search-box { display: flex; height: 36px; padding: 0 12px; flex: 1 1 250px; align-items: center; gap: 8px; border-radius: 18px; background: #f3f4f6; }
@@ -960,30 +1179,25 @@ onMounted(async () => {
 .search-action, .reset-button { height: 36px; padding: 0 14px; border: 0; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .search-action { color: #fff; background: #262626; }
 .search-action:hover { background: #3b3b3b; }
-.type-select { width: 120px; }
 .difficulty-select { width: 96px; }
 .tag-select { width: 144px; }
-.type-select :deep(.el-select__wrapper), .difficulty-select :deep(.el-select__wrapper), .tag-select :deep(.el-select__wrapper) { min-height: 36px; border-radius: 18px; background: #f3f4f6; box-shadow: none; }
+.difficulty-select :deep(.el-select__wrapper), .tag-select :deep(.el-select__wrapper) { min-height: 36px; border-radius: 18px; background: #f3f4f6; box-shadow: none; }
 .reset-button { color: var(--cl-action); background: transparent; }
 
 .active-filters { display: flex; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
 .active-filters button { padding: 3px 8px; border: 0; border-radius: 999px; color: #555; background: #eef1f4; cursor: pointer; font-size: 11px; }
 .active-filters b { margin-left: 3px; color: #999; }
 
-.list-summary { display: flex; height: 36px; padding: 0 9px; align-items: center; justify-content: space-between; border-top: 1px solid #edf0f3; color: #999; font-size: 11px; }
-.list-summary strong { color: #555; font-weight: 600; }
 .problem-list { display: grid; }
 .list-head, .problem-row { display: grid; grid-template-columns: 26px 34px minmax(0, 1fr) 190px 58px 30px; align-items: center; column-gap: 5px; }
-.list-head { min-height: 30px; padding: 0 8px; color: #a0a5ac; font-size: 10px; font-weight: 600; }
+.list-head { position: sticky; z-index: 3; top: 0; min-height: 30px; padding: 0 8px; color: #a0a5ac; background: #fff; font-size: 10px; font-weight: 600; }
 .problem-row { min-height: 43px; padding: 0 8px; border-radius: 5px; cursor: pointer; outline: none; }
-.problem-row:nth-child(odd) { background: #fafafa; }
 .problem-row:hover, .problem-row:focus-visible { background: #f1f5fb; }
 .status-dot { width: 8px; height: 8px; justify-self: center; border-radius: 50%; background: #d9dde2; }
 .row-number { color: #666; font-size: 12px; font-variant-numeric: tabular-nums; }
 .row-title-wrap { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
 .problem-title { overflow: hidden; color: #303030; font-size: 13px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .problem-title:hover { color: var(--cl-action); }
-.row-type { flex: 0 0 auto; color: #aaa; font-size: 10px; }
 .row-tags { display: flex; min-width: 0; align-items: center; gap: 4px; overflow: hidden; }
 .row-tags span { display: inline-flex; height: 20px; padding: 0 6px; flex: 0 1 auto; align-items: center; overflow: hidden; border-radius: 4px; color: #596675; background: #edf1f5; font-size: 10px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
 .row-tags span.tag-more { flex: 0 0 auto; padding: 0 4px; color: #89929d; background: transparent; }
@@ -1064,20 +1278,57 @@ onMounted(async () => {
 .list-state { display: grid; min-height: 260px; padding: 32px 16px; place-items: center; align-content: center; gap: 8px; border-top: 1px solid #edf0f3; text-align: center; }
 .list-state strong { color: #333; font-size: 14px; }
 .list-state p { margin: 0 0 6px; color: #8c8c8c; font-size: 12px; }
-.list-footer { display: flex; padding: 14px 0 2px; align-items: center; justify-content: space-between; color: #999; font-size: 11px; }
+.list-footer {
+  display: flex;
+  min-height: 52px;
+  padding: 14px 4px 2px;
+  align-items: center;
+  justify-content: space-between;
+  color: #999;
+  font-size: 11px;
+}
 
-.right-rail { display: grid; gap: 14px; }
+.list-count { font-variant-numeric: tabular-nums; }
+.load-more-state { display: inline-flex; align-items: center; gap: 7px; }
+.load-more-state.finished { color: #a5a9af; }
+.load-more-state i {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #dfe3e8;
+  border-top-color: #6d747c;
+  border-radius: 50%;
+  animation: problem-load-spin 0.72s linear infinite;
+}
+.load-more-retry {
+  padding: 5px 10px;
+  border: 1px solid #e1e4e8;
+  border-radius: 6px;
+  color: #555c64;
+  background: #fff;
+  cursor: pointer;
+  font-size: 11px;
+}
+.load-more-retry:hover { color: var(--cl-action); border-color: #b8d5ff; background: #f7fbff; }
+
+@keyframes problem-load-spin {
+  to { transform: rotate(360deg); }
+}
+
+.right-rail { position: sticky; top: 48px; display: grid; align-self: start; gap: 14px; }
 .daily-card, .rail-card { overflow: hidden; border: 1px solid #e6e9ed; border-radius: 8px; background: #fff; }
 .daily-card > header { display: flex; min-height: 43px; padding: 0 14px; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0f3; }
 .daily-card header div { display: flex; align-items: baseline; gap: 8px; }
 .daily-card header strong { color: #333; font-size: 13px; }
 .daily-card header div span { color: #999; font-size: 11px; }
-.daily-mark { color: #ffa116; font-size: 21px; }
 .mini-calendar { display: grid; padding: 10px 13px 9px; grid-template-columns: repeat(7, 1fr); gap: 3px 0; border-bottom: 1px solid #edf0f3; text-align: center; }
-.mini-calendar span { display: grid; height: 25px; place-items: center; color: #555; font-size: 10px; }
+.mini-calendar > span { display: flex; height: 34px; align-items: center; flex-direction: column; justify-content: flex-start; gap: 2px; color: #555; font-size: 10px; }
+.mini-calendar > span > b { display: grid; width: 23px; height: 23px; place-items: center; font-weight: 400; }
 .mini-calendar .weekday { height: 20px; color: #999; }
 .mini-calendar .blank { visibility: hidden; }
-.mini-calendar .today { width: 23px; height: 23px; margin: auto; border-radius: 50%; color: #fff; background: #2cbb5d; font-weight: 700; }
+.mini-calendar .today { color: inherit; background: transparent; font-weight: inherit; }
+.mini-calendar .today > b { border-radius: 50%; color: #fff; background: #2cbb5d; font-weight: 700; }
+.calendar-status-dot { display: block; width: 5px; height: 5px; border-radius: 50%; background: #ef4743; }
+.mini-calendar .has-submission .calendar-status-dot { background: #2cbb5d; }
 .daily-body { padding: 15px 15px 15px; }
 .daily-body h2 { margin: 5px 0 7px; color: #303030; font-size: 15px; font-weight: 600; line-height: 1.45; }
 .daily-meta { display: flex; margin-bottom: 12px; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -1110,7 +1361,10 @@ onMounted(async () => {
 .mobile-panel-favorites h3 span { color: #999; font-size: 11px; font-weight: 400; }
 .mobile-folder-group { margin-bottom: 8px; }
 .mobile-folder-group h4 { display: flex; margin: 0; padding: 5px 9px; align-items: center; justify-content: space-between; color: #737a82; font-size: 11px; font-weight: 600; }
-.mobile-folder-group h4 span { color: #aaa; font-size: 10px; font-weight: 400; }
+.mobile-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-folder-name i { margin-left: 4px; color: #aaa; font-size: 10px; font-style: normal; font-weight: 400; }
+.mobile-folder-group h4 button { padding: 3px 5px; flex: 0 0 auto; border: 0; border-radius: 4px; color: #c95652; background: transparent; font: inherit; font-size: 10px; cursor: pointer; }
+.mobile-folder-group h4 button:disabled { cursor: wait; opacity: 0.45; }
 .mobile-panel-favorites a { display: flex; min-height: 36px; padding: 0 9px; align-items: center; gap: 7px; overflow: hidden; border-radius: 5px; color: #60676f; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-panel-favorites a:hover { background: #f3f5f7; }
 .mobile-panel-favorites p { margin: 5px 9px; color: #999; font-size: 11px; }
@@ -1137,10 +1391,9 @@ onMounted(async () => {
 @media (max-width: 760px) {
   .problem-tools { flex-wrap: wrap; }
   .search-box { flex: 1 1 calc(100% - 60px); }
-  .type-select, .difficulty-select, .tag-select { width: calc(33.333% - 6px); flex: 0 0 calc(33.333% - 6px); min-width: 0; }
+  .difficulty-select, .tag-select { width: calc(50% - 4px); flex: 0 0 calc(50% - 4px); min-width: 0; }
   .list-head, .problem-row { grid-template-columns: 20px 30px minmax(0, 1fr) 42px 28px; }
   .list-head .head-tags, .list-head .head-arrow, .row-tags { display: none; }
-  .row-type { display: none; }
   .loading-list > div { grid-template-columns: 20px 30px minmax(0, 1fr) 42px; }
   .loading-list .tag { display: none; }
 }

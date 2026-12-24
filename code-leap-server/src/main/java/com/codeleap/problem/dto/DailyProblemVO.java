@@ -19,6 +19,7 @@ public record DailyProblemVO(
         String source) {
 
     public static final String VOLUME_SMOOTHED = "VOLUME_SMOOTHED";
+    public static final String YESTERDAY_TOP = "YESTERDAY_TOP";
     public static final String COLD_START = "COLD_START";
     public static final String REUSE_PREVIOUS = "REUSE_PREVIOUS";
 }

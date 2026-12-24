@@ -45,6 +45,7 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   // 后端统一响应 { code, message, data }：code 非 0 视为失败
   (res) => {
+    if (res.config?.responseType === 'blob') return res.data
     const { code, message, data } = res.data
     if (code === 0) return data
     if (!res.config?.silent) ElMessage.error(message)

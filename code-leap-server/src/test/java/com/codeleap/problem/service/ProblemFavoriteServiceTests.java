@@ -22,7 +22,6 @@ class ProblemFavoriteServiceTests {
     @Test
     void foldersContainOnlyItemsBelongingToEachFolder() {
         ProblemFavoriteMapper mapper = mock(ProblemFavoriteMapper.class);
-        when(mapper.countFolders(3L)).thenReturn(1);
         when(mapper.selectFolders(3L)).thenReturn(List.of(
             folder(10L, "图论"), folder(11L, "动态规划")));
         when(mapper.selectFolderItems(3L)).thenReturn(List.of(item(10L, 1L, "图论题")));

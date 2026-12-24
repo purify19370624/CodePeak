@@ -95,6 +95,18 @@ public class AuthCacheService {
         if (!redisReady() || sessionIds == null || sessionIds.isEmpty()) {
             return;
         }
+        deleteSessions(sessionIds);
+    }
+
+    /** One-shot cleanup for permanently deleted users, including while the circuit is open. */
+    public void purgeAll(Collection<String> sessionIds) {
+        if (!redisEnabled || redisTemplate == null || sessionIds == null || sessionIds.isEmpty()) {
+            return;
+        }
+        deleteSessions(sessionIds);
+    }
+
+    private void deleteSessions(Collection<String> sessionIds) {
         try {
             redisTemplate.delete(sessionIds.stream().map(AuthCacheService::key).toList());
         } catch (DataAccessException e) {

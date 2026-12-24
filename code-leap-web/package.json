@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:admin": "vite --port 5174 --bypass-lock",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

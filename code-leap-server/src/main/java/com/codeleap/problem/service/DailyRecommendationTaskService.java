@@ -3,7 +3,10 @@ package com.codeleap.problem.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.codeleap.problem.dto.DailyProblemRow;
 import com.codeleap.problem.dto.DailyProblemStatRow;
@@ -85,11 +88,24 @@ public class DailyRecommendationTaskService {
             int smoothed = (int) Math.round(previousLimit * (1.0 - smoothingFactor)
                 + rawTarget * smoothingFactor);
             limitN = clamp(smoothed);
-            mode = DailyProblemVO.VOLUME_SMOOTHED;
+            mode = DailyProblemVO.YESTERDAY_TOP;
             sourceDate = statDate;
         }
 
         List<DailyProblemRow> candidates = candidateService.loadPublished();
+        if (DailyProblemVO.YESTERDAY_TOP.equals(mode)) {
+            Map<Long, Long> submissionCounts = new HashMap<>();
+            for (DailyProblemStatRow row : stats) {
+                submissionCounts.put(row.getProblemId(),
+                    row.getSubmissionCount() == null ? 0L : row.getSubmissionCount());
+            }
+            candidates = candidates.stream()
+                .sorted(Comparator
+                    .comparingLong((DailyProblemRow row) -> submissionCounts.getOrDefault(row.getId(), 0L))
+                    .reversed()
+                    .thenComparing(DailyProblemRow::getId))
+                .toList();
+        }
         mapper.upsertConfig(configDate, limitN, sourceSubmissions, mode,
             previous == null ? null : previous.limitN(), sourceDate, candidates.size());
         DailyRecommendationConfig config = new DailyRecommendationConfig(configDate, limitN,

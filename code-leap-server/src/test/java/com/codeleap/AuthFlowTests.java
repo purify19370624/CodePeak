@@ -1,12 +1,20 @@
 package com.codeleap;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.Instant;
+import java.util.UUID;
 
 import com.codeleap.user.mapper.SysUserMapper;
 import com.codeleap.user.entity.SysUser;
@@ -74,17 +82,52 @@ class AuthFlowTests {
         // 改资料
         mvc.perform(put("/user/profile").header("Authorization", "Bearer " + token)
                 .contentType(APPLICATION_JSON)
-                .content("{\"nickname\":\"爱丽丝\",\"email\":\"alice@example.com\",\"gender\":2}"))
+                .content("{\"nickname\":\"爱丽丝\",\"signature\":\"把每道题写扎实\",\"location\":\"上海\",\"birthday\":\"2000-01-02\",\"workExperience\":\"后端开发\",\"educationExperience\":\"计算机科学\",\"skillTags\":\"C++、Java\",\"email\":\"alice@example.com\",\"gender\":2}"))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.data.nickname").value("爱丽丝"))
+           .andExpect(jsonPath("$.data.signature").value("把每道题写扎实"))
+           .andExpect(jsonPath("$.data.location").value("上海"))
+           .andExpect(jsonPath("$.data.birthday").value("2000-01-02"))
+           .andExpect(jsonPath("$.data.workExperience").value("后端开发"))
+           .andExpect(jsonPath("$.data.educationExperience").value("计算机科学"))
+           .andExpect(jsonPath("$.data.skillTags").value("C++、Java"))
            .andExpect(jsonPath("$.data.email").value("alice@example.com"));
 
-        // 原密码错 → 400；改密码成功后旧 token 失效
+        // 修改密码必须使用当前绑定邮箱的 CHANGE_PASSWORD 验证码。
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"alice@example.com\",\"purpose\":\"CHANGE_PASSWORD\","
+                    + "\"oldPassword\":\"wrong\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("原密码不正确"));
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"alice@example.com\",\"purpose\":\"CHANGE_PASSWORD\","
+                    + "\"oldPassword\":\"alice123\"}"))
+           .andExpect(status().isOk());
+        String changeCode = emailSender.lastCode("alice@example.com", EmailCodePurpose.CHANGE_PASSWORD);
+
+        // 登录验证码不能跨用途修改密码。
+        String loginCode = sendCode("alice@example.com", EmailCodePurpose.LOGIN);
+        mvc.perform(put("/user/password").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"oldPassword\":\"alice123\",\"newPassword\":\"alice456\",\"code\":\"%s\"}"
+                    .formatted(loginCode)))
+           .andExpect(status().isBadRequest());
+
+        // 原密码错 → 400；原密码检查失败不会消耗验证码。
         mvc.perform(put("/user/password").header("Authorization", "Bearer " + token)
                 .contentType(APPLICATION_JSON).content("{\"oldPassword\":\"wrong\",\"newPassword\":\"alice456\"}"))
            .andExpect(status().isBadRequest());
         mvc.perform(put("/user/password").header("Authorization", "Bearer " + token)
-                .contentType(APPLICATION_JSON).content("{\"oldPassword\":\"alice123\",\"newPassword\":\"alice456\"}"))
+                .contentType(APPLICATION_JSON)
+                .content("{\"oldPassword\":\"wrong\",\"newPassword\":\"alice456\",\"code\":\"%s\"}"
+                    .formatted(changeCode)))
+           .andExpect(status().isBadRequest());
+        mvc.perform(put("/user/password").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"oldPassword\":\"alice123\",\"newPassword\":\"alice456\",\"code\":\"%s\"}"
+                    .formatted(changeCode)))
            .andExpect(status().isOk());
         mvc.perform(get("/user/me").header("Authorization", "Bearer " + token))
            .andExpect(status().isUnauthorized());
@@ -108,6 +151,124 @@ class AuthFlowTests {
         mvc.perform(post("/user/register").contentType(APPLICATION_JSON)
                 .content("{\"username\":\"carol\",\"password\":\"123\",\"email\":\"carol@example.com\",\"code\":\"123456\"}"))
            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void changePasswordCodeRequiresCurrentUserAndCurrentBoundEmail() throws Exception {
+        register("securepassword", "secure123");
+        String token = login("securepassword", "secure123");
+
+        mvc.perform(post("/user/email/code").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"securepassword@example.com\","
+                    + "\"purpose\":\"CHANGE_PASSWORD\"}"))
+           .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"someone-else@example.com\","
+                    + "\"purpose\":\"CHANGE_PASSWORD\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("验证码邮箱必须与当前账号绑定邮箱一致"));
+    }
+
+    @Test
+    void changeEmailRequiresBothMailboxesAndRejectsRegisteredAddress() throws Exception {
+        register("emailchange", "change123");
+        register("occupied", "occupied123");
+        String token = login("emailchange", "change123");
+        String currentEmail = "emailchange@example.com";
+
+        // 普通资料接口不能绕过验证直接修改登录邮箱。
+        mvc.perform(put("/user/profile").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"nickname\":\"new-name\",\"email\":\"bypass@example.com\"}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.username").value("emailchange"))
+           .andExpect(jsonPath("$.data.email").value(currentEmail));
+
+        mvc.perform(post("/user/email/code").contentType(APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"purpose\":\"CHANGE_EMAIL\"}".formatted(currentEmail)))
+           .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"purpose\":\"CHANGE_EMAIL\"}".formatted(currentEmail)))
+           .andExpect(status().isOk());
+        String currentCode = emailSender.lastCode(currentEmail, EmailCodePurpose.CHANGE_EMAIL);
+
+        // 原邮箱验证码通过前，不能向新邮箱发送验证码。
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"new-address@example.com\",\"purpose\":\"CHANGE_EMAIL\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("请先验证原邮箱"));
+
+        mvc.perform(post("/user/email/change/verify").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content("{\"code\":\"000000\"}"))
+           .andExpect(status().isBadRequest());
+
+        String verifyBody = mvc.perform(post("/user/email/change/verify")
+                .header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content("{\"code\":\"%s\"}".formatted(currentCode)))
+           .andExpect(status().isOk())
+           .andReturn().getResponse().getContentAsString();
+        String ticket = om.readTree(verifyBody).path("data").path("ticket").asText();
+
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"email\":\"occupied@example.com\",\"purpose\":\"CHANGE_EMAIL\","
+                    + "\"changeToken\":\"%s\"}".formatted(ticket)))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("该邮箱已注册"));
+
+        String newEmail = "new-address@example.com";
+        mvc.perform(post("/user/email/code").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content(("{\"email\":\"%s\",\"purpose\":\"CHANGE_EMAIL\","
+                    + "\"changeToken\":\"%s\"}").formatted(newEmail, ticket)))
+           .andExpect(status().isOk());
+        String newCode = emailSender.lastCode(newEmail, EmailCodePurpose.CHANGE_EMAIL);
+
+        mvc.perform(put("/user/email").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"ticket\":\"%s\",\"newEmail\":\"%s\",\"code\":\"000000\"}"
+                    .formatted(ticket, newEmail)))
+           .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/user/email").header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON)
+                .content("{\"ticket\":\"%s\",\"newEmail\":\"%s\",\"code\":\"%s\"}"
+                    .formatted(ticket, newEmail, newCode)))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.email").value(newEmail));
+
+        login(newEmail, "change123");
+    }
+
+    @Test
+    void activityHeatmapListsRegistrationYearAndEveryLaterYear() throws Exception {
+        long userId = register("yearhistory", "year12345");
+        int currentYear = LocalDate.now(ZoneId.of("Asia/Shanghai")).getYear();
+        int previousYear = currentYear - 1;
+        jdbc.update("UPDATE sys_user SET create_time = ? WHERE id = ?",
+            LocalDateTime.of(previousYear, 1, 1, 12, 0), userId);
+        insertSubmission(userId, LocalDateTime.of(currentYear, 1, 2, 12, 0));
+        String token = login("yearhistory", "year12345");
+
+        mvc.perform(get("/activity/heatmap").header("Authorization", "Bearer " + token))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.year").value(currentYear))
+           .andExpect(jsonPath("$.data.availableYears[0]").value(currentYear))
+           .andExpect(jsonPath("$.data.availableYears[1]").value(previousYear))
+           .andExpect(jsonPath("$.data.availableYears.length()").value(2));
+
+        mvc.perform(get("/activity/heatmap").param("year", String.valueOf(previousYear))
+                .header("Authorization", "Bearer " + token))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.year").value(previousYear))
+           .andExpect(jsonPath("$.data.startDate").value(previousYear + "-01-01"))
+           .andExpect(jsonPath("$.data.endDate").value(previousYear + "-12-31"))
+           .andExpect(jsonPath("$.data.totalSubmissions").value(0));
     }
 
     @Test
@@ -216,6 +377,7 @@ class AuthFlowTests {
         long userId = register("dave", "dave1234");
         String userToken = login("dave", "dave1234");
         long adminId = insertAdmin("rootadmin", "root1234");
+        long otherAdminId = insertAdmin("peeradmin", "peer1234");
         String adminToken = login("rootadmin", "root1234");
 
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + adminToken).param("pageSize", "50"))
@@ -232,25 +394,139 @@ class AuthFlowTests {
                 .content("{\"username\":\"dave\",\"password\":\"dave1234\"}"))
            .andExpect(status().isForbidden());
 
-        // 启用并授予 ADMIN 后，禁用时撤销的旧会话仍不能恢复
+        // 启用后普通用户仍不能获得管理员权限，也不给其他账号授予 ADMIN。
         mvc.perform(put("/admin/users/" + userId + "/status").param("status", "0")
                 .header("Authorization", "Bearer " + adminToken))
            .andExpect(status().isOk());
         mvc.perform(put("/admin/users/" + userId + "/roles").contentType(APPLICATION_JSON)
                 .header("Authorization", "Bearer " + adminToken)
                 .content("{\"roleCodes\":[\"USER\",\"ADMIN\"]}"))
-           .andExpect(status().isOk());
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("不能给其他用户分配管理员角色"));
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + userToken))
            .andExpect(status().isUnauthorized());
         String freshToken = login("dave", "dave1234");
         mvc.perform(get("/admin/users").header("Authorization", "Bearer " + freshToken))
-           .andExpect(status().isOk());
+           .andExpect(status().isForbidden());
 
         // 管理员不能禁用自己
         mvc.perform(put("/admin/users/" + adminId + "/status").param("status", "1")
                 .header("Authorization", "Bearer " + adminToken))
            .andExpect(status().isBadRequest())
            .andExpect(jsonPath("$.message").value("不能禁用自己"));
+        mvc.perform(put("/admin/users/" + otherAdminId + "/status").param("status", "1")
+                .header("Authorization", "Bearer " + adminToken))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("不能修改管理员账号状态"));
+        assertThat(jdbc.queryForObject("SELECT status FROM sys_user WHERE id = ?",
+            Integer.class, otherAdminId)).isZero();
+    }
+
+    @Test
+    void adminPermanentlyDeletesUserAndAllOwnedData() throws Exception {
+        long userId = register("deleteTarget", "delete123");
+        String userToken = login("deleteTarget", "delete123");
+        long otherUserId = register("deleteNeighbor", "neighbor123");
+        long adminId = insertAdmin("deleteadmin", "admin1234");
+        long otherAdminId = insertAdmin("deleteadminpeer", "admin5678");
+        String adminToken = login("deleteadmin", "admin1234");
+
+        jdbc.update("INSERT INTO problem_solution_post "
+                + "(problem_id, user_id, title, content, language) VALUES (1, ?, 'target solution', 'body', 'JAVA')",
+            userId);
+        long targetSolutionId = jdbc.queryForObject(
+            "SELECT id FROM problem_solution_post WHERE user_id = ?", Long.class, userId);
+        jdbc.update("INSERT INTO problem_solution_post "
+                + "(problem_id, user_id, title, content, language) VALUES (1, ?, 'other solution', 'body', 'JAVA')",
+            otherUserId);
+        long otherSolutionId = jdbc.queryForObject(
+            "SELECT id FROM problem_solution_post WHERE user_id = ?", Long.class, otherUserId);
+        jdbc.update("INSERT INTO problem_solution_like (solution_id, user_id) VALUES (?, ?)",
+            targetSolutionId, otherUserId);
+        jdbc.update("INSERT INTO problem_solution_like (solution_id, user_id) VALUES (?, ?)",
+            otherSolutionId, userId);
+        jdbc.update("INSERT INTO problem_solution_view (solution_id, viewer_user_id) VALUES (?, ?)",
+            targetSolutionId, otherUserId);
+        jdbc.update("INSERT INTO problem_solution_view (solution_id, viewer_user_id) VALUES (?, ?)",
+            otherSolutionId, userId);
+
+        jdbc.update("INSERT INTO judge_submission "
+                + "(user_id, problem_id, language, code, status, admission_ticket) "
+                + "VALUES (?, 1, 'JAVA', 'class Main {}', 'AC', 'ticket-delete-target')", userId);
+        long submissionId = jdbc.queryForObject(
+            "SELECT id FROM judge_submission WHERE user_id = ?", Long.class, userId);
+        jdbc.update("INSERT INTO judge_case_result (submission_id, case_no, status) VALUES (?, 1, 'AC')",
+            submissionId);
+        jdbc.update("INSERT INTO learning_event "
+                + "(user_id, problem_id, submission_id, event_type) VALUES (?, 1, ?, 'SUBMITTED')",
+            userId, submissionId);
+        jdbc.update("INSERT INTO user_activity_event "
+                + "(event_id, user_id, activity_date, delta, occurred_at) VALUES (?, ?, ?, 1, ?)",
+            "submission:" + submissionId, userId, LocalDate.now(), java.sql.Timestamp.from(Instant.now()));
+        jdbc.update("INSERT INTO user_activity_daily "
+                + "(user_id, activity_date, activity_count) VALUES (?, ?, 1)", userId, LocalDate.now());
+
+        jdbc.update("INSERT INTO user_problem_favorite (user_id, problem_id) VALUES (?, 1)", userId);
+        jdbc.update("INSERT INTO problem_favorite_folder (user_id, name) VALUES (?, 'target folder')", userId);
+        long folderId = jdbc.queryForObject(
+            "SELECT id FROM problem_favorite_folder WHERE user_id = ?", Long.class, userId);
+        jdbc.update("INSERT INTO problem_favorite_item (user_id, folder_id, problem_id) VALUES (?, ?, 1)",
+            userId, folderId);
+
+        String jobId = UUID.randomUUID().toString();
+        String objectKey = "tests/" + jobId + "/input.xlsx";
+        jdbc.update("INSERT INTO problem_async_job "
+                + "(job_id, job_type, status, created_by, idempotency_key, object_key) "
+                + "VALUES (?, 'IMPORT', 'FAILED', ?, ?, ?)", jobId, userId, jobId, objectKey);
+        jdbc.update("INSERT INTO problem_publish_job_item "
+                + "(item_id, job_id, problem_id, status) VALUES (?, ?, 1, 'FAILED')",
+            UUID.randomUUID().toString(), jobId);
+        jdbc.update("INSERT INTO problem_async_outbox "
+                + "(event_id, job_id, routing_key, payload, status, next_attempt_at) "
+                + "VALUES (?, ?, 'test', '{}', 'PENDING', CURRENT_TIMESTAMP)",
+            UUID.randomUUID().toString(), jobId);
+        jdbc.update("INSERT INTO problem_async_payload (object_key, content) VALUES (?, ?)",
+            objectKey, new byte[]{1, 2, 3});
+
+        mvc.perform(delete("/admin/users/" + userId)
+                .header("Authorization", "Bearer " + adminToken))
+           .andExpect(status().isOk());
+
+        assertCount("sys_user", "id", userId);
+        assertCount("sys_user_role", "user_id", userId);
+        assertCount("user_session", "user_id", userId);
+        assertCount("judge_submission", "user_id", userId);
+        assertCount("judge_case_result", "submission_id", submissionId);
+        assertCount("learning_event", "user_id", userId);
+        assertCount("user_activity_event", "user_id", userId);
+        assertCount("user_activity_daily", "user_id", userId);
+        assertCount("problem_solution_post", "user_id", userId);
+        assertCount("user_problem_favorite", "user_id", userId);
+        assertCount("problem_favorite_folder", "user_id", userId);
+        assertCount("problem_favorite_item", "user_id", userId);
+        assertCount("problem_async_job", "created_by", userId);
+        assertCount("problem_publish_job_item", "job_id", jobId);
+        assertCount("problem_async_outbox", "job_id", jobId);
+        assertCount("problem_async_payload", "object_key", objectKey);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM problem_solution_like WHERE solution_id IN (?, ?)",
+            Integer.class, targetSolutionId, otherSolutionId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM problem_solution_view WHERE solution_id IN (?, ?)",
+            Integer.class, targetSolutionId, otherSolutionId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM problem_solution_post WHERE id = ?",
+            Integer.class, otherSolutionId)).isEqualTo(1);
+
+        mvc.perform(get("/user/me").header("Authorization", "Bearer " + userToken))
+           .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/admin/users/" + adminId)
+                .header("Authorization", "Bearer " + adminToken))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("不能删除自己"));
+        mvc.perform(delete("/admin/users/" + otherAdminId)
+                .header("Authorization", "Bearer " + adminToken))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("不能删除管理员账号"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_user WHERE id = ?",
+            Integer.class, otherAdminId)).isEqualTo(1);
     }
 
     private long register(String username, String password) throws Exception {
@@ -298,5 +574,17 @@ class AuthFlowTests {
         jdbc.update("INSERT INTO sys_user_role (user_id, role_id) "
             + "SELECT ?, id FROM sys_role WHERE role_code = 'ADMIN'", admin.getId());
         return admin.getId();
+    }
+
+    private void insertSubmission(long userId, LocalDateTime createTime) {
+        jdbc.update("INSERT INTO judge_submission "
+                + "(user_id, problem_id, language, code, status, create_time) VALUES (?, ?, ?, ?, ?, ?)",
+            userId, 1L, "JAVA", "class Main {}", "AC", createTime);
+    }
+
+    private void assertCount(String table, String column, Object value) {
+        Integer count = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?", Integer.class, value);
+        assertThat(count).isZero();
     }
 }

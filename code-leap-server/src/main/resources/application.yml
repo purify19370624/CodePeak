@@ -40,8 +40,11 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
       connection-timeout: 3000
       validation-timeout: 1000
+      leak-detection-threshold: 60000
   data:
     redis:
       host: ${REDIS_HOST}
@@ -49,6 +52,12 @@ spring:
       password: ${REDIS_PASSWORD}
       database: ${REDIS_DATABASE:0}
       timeout: 3s
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:/}
 mybatis-flex:
   mapper-locations: classpath*:/mapper/**/*.xml
   global-config:
@@ -86,8 +95,8 @@ judge:
   base-url: ${JUDGE_URL:http://47.94.207.87:5050}
   # 与 go-judge 的 -auth-token 保持一致，通过 Authorization: Bearer 发送。
   auth-token: ${JUDGE_AUTH_TOKEN:}
-  # 同时判题的 worker 数，应与 go-judge 的 --parallelism 对齐
-  parallelism: ${JUDGE_PARALLELISM:2}
+  # 本进程用户判题与发布验题共享的总并发，应与 go-judge 的 --parallelism 对齐
+  parallelism: ${JUDGE_PARALLELISM:4}
   max-attempts: ${JUDGE_MAX_ATTEMPTS:3}
   lease-seconds: ${JUDGE_LEASE_SECONDS:180}
   heartbeat-interval-ms: ${JUDGE_HEARTBEAT_INTERVAL_MS:30000}
@@ -106,7 +115,7 @@ judge:
   worker:
     # 单机部署保持 true；拆分部署时 API 设 false，独立 worker 设 true。
     enabled: ${JUDGE_WORKER_ENABLED:true}
-    concurrency: ${JUDGE_WORKER_CONCURRENCY:${JUDGE_PARALLELISM:2}}
+    concurrency: ${JUDGE_WORKER_CONCURRENCY:${JUDGE_PARALLELISM:4}}
   result-cache:
     redis-enabled: ${JUDGE_RESULT_CACHE_REDIS_ENABLED:true}
     ttl: ${JUDGE_RESULT_CACHE_TTL:30m}
@@ -131,6 +140,19 @@ problem:
     max-limit: ${DAILY_RECOMMEND_MAX_LIMIT:5}
     volume-per-slot: ${DAILY_RECOMMEND_VOLUME_PER_SLOT:20}
     smoothing-factor: ${DAILY_RECOMMEND_SMOOTHING_FACTOR:0.3}
+  jobs:
+    enabled: ${PROBLEM_JOB_WORKER_ENABLED:true}
+    outbox-enabled: ${PROBLEM_JOB_OUTBOX_ENABLED:true}
+    exchange: codeleap.problem.jobs
+    import-queue: codeleap.problem.import.v1
+    publish-queue: codeleap.problem.publish.v1
+    dead-queue: codeleap.problem.jobs.dead
+    import-consumers: ${PROBLEM_JOB_IMPORT_CONSUMERS:2}
+    publish-consumers: ${PROBLEM_JOB_PUBLISH_CONSUMERS:3}
+    lease-duration: ${PROBLEM_JOB_LEASE_DURATION:30m}
+    max-attempts: ${PROBLEM_JOB_MAX_ATTEMPTS:5}
+    retry-delay: ${PROBLEM_JOB_RETRY_DELAY:30s}
+    outbox-poll-interval-ms: ${PROBLEM_JOB_OUTBOX_POLL_INTERVAL_MS:1000}
 
 learning:
   dashboard-cache:

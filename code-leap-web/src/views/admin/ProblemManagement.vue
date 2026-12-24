@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <div class="problem-management-page">
+    <section class="management-card">
     <div class="bar">
       <el-input
         v-model="keyword"
@@ -9,22 +10,76 @@
         @keyup.enter="search"
         @clear="search"
       />
+      <el-select v-model="difficultyFilter" clearable placeholder="难度：全部" class="filter" @change="search">
+        <el-option v-for="item in DIFFICULTIES" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
+      <el-select v-model="tagFilter" clearable filterable placeholder="知识点：全部" class="filter tag-filter" @change="search">
+        <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+      </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
       <el-button @click="router.push('/admin/tags')">知识点管理</el-button>
       <span class="spacer" />
+      <el-button v-if="selectedProblems.length" @click="clearProblemSelection">
+        清空选择（{{ selectedProblems.length }}）
+      </el-button>
+      <el-button
+        type="success"
+        :disabled="!selectedProblems.length"
+        :loading="batchPublishing"
+        @click="batchPublishSelected"
+      >
+        批量发布<span v-if="selectedProblems.length">（{{ selectedProblems.length }}）</span>
+      </el-button>
+      <el-button
+        type="danger"
+        :disabled="!selectedProblems.length"
+        :loading="batchDeleting"
+        @click="batchDeleteSelected"
+      >
+        批量删除<span v-if="selectedProblems.length">（{{ selectedProblems.length }}）</span>
+      </el-button>
+      <el-button @click="openProblemImport">批量导入</el-button>
       <el-button type="primary" @click="openCreate">新建题目</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border>
+    <div v-if="asyncJobs.length" class="async-job-panel">
+      <div v-for="job in asyncJobs" :key="job.jobId" class="async-job-row">
+        <div class="async-job-main">
+          <strong>{{ job.type === 'IMPORT' ? '批量导入' : '批量发布' }}</strong>
+          <el-tag size="small" :type="jobStatusMeta(job.status).type">{{ jobStatusMeta(job.status).label }}</el-tag>
+          <span class="async-job-summary">
+            成功 {{ job.successCount }} · 跳过 {{ job.skippedCount }} · 失败 {{ job.failedCount }}
+          </span>
+        </div>
+        <el-progress :percentage="job.progressPercent || 0" :stroke-width="8" class="async-job-progress" />
+        <span v-if="job.errorMessage" class="async-job-error">{{ job.errorMessage }}</span>
+        <div class="async-job-actions">
+          <el-button v-if="job.reportAvailable" link type="primary" @click="downloadJobReport(job)">错误报告</el-button>
+          <el-button v-if="job.retryable" link type="warning" @click="retryJob(job)">重试失败题目</el-button>
+          <el-button v-if="!isTerminalJob(job.status)" link type="danger" @click="cancelJob(job)">取消</el-button>
+          <el-button link @click="dismissJob(job.jobId)">移除</el-button>
+        </div>
+      </div>
+    </div>
+
+    <el-table
+      ref="problemTableRef"
+      v-loading="loading"
+      :data="rows"
+      row-key="id"
+      border
+      @selection-change="handleProblemSelectionChange"
+    >
+      <el-table-column type="selection" width="48" :reserve-selection="true" />
       <el-table-column prop="id" label="ID" width="70" />
+      <el-table-column label="题号" width="80">
+        <template #default="{ row }">{{ row.problemNo > 0 ? row.problemNo : '-' }}</template>
+      </el-table-column>
       <el-table-column prop="title" label="标题" min-width="200" />
       <el-table-column label="难度" width="90">
         <template #default="{ row }">
           <el-tag :type="difficultyOf(row.difficulty).type">{{ difficultyOf(row.difficulty).label }}</el-tag>
         </template>
-      </el-table-column>
-      <el-table-column label="题型" width="100">
-        <template #default="{ row }">{{ typeLabel(row.type) }}</template>
       </el-table-column>
       <el-table-column label="知识点" min-width="180">
         <template #default="{ row }">
@@ -50,12 +105,15 @@
 
     <el-pagination
       class="pager"
-      layout="total, prev, pager, next"
+      layout="total, prev, pager, next, sizes"
       :total="total"
-      :page-size="pageSize"
+      v-model:page-size="pageSize"
       :current-page="pageNum"
+      :page-sizes="[10, 20, 50]"
       @current-change="changePage"
+      @size-change="changePageSize"
     />
+    </section>
 
     <el-dialog
       v-model="dialog"
@@ -69,28 +127,26 @@
           <el-input v-model="form.title" maxlength="200" show-word-limit />
         </el-form-item>
         <el-row :gutter="16">
-          <el-col :span="8">
+          <el-col :span="12">
             <el-form-item label="难度" prop="difficulty">
               <el-select v-model="form.difficulty" class="full">
                 <el-option v-for="item in DIFFICULTIES" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="题型" prop="type">
-              <el-select v-model="form.type" class="full">
-                <el-option v-for="item in PROBLEM_TYPES" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="知识点">
-              <el-select v-model="form.tagIds" multiple filterable class="full" placeholder="可多选">
-                <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+          <el-col :span="12">
+            <el-form-item label="主类别" prop="skillCategory">
+              <el-select v-model="form.skillCategory" class="full">
+                <el-option v-for="item in SKILL_CATEGORIES" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item label="知识点">
+          <el-select v-model="form.tagIds" multiple filterable class="full" placeholder="可多选">
+            <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+          </el-select>
+        </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="时间复杂度">
@@ -150,12 +206,12 @@
             placeholder="填写解题思路、时间复杂度和空间复杂度"
           />
         </el-form-item>
-        <el-form-item label="渐进提示">
+        <el-form-item label="解题提示">
           <el-input
             v-model="form.hintsText"
             type="textarea"
             :rows="4"
-            placeholder="每行一条，按由浅到深排列；发布验题通过后，用户每次有效失败逐步解锁"
+            placeholder="每行一条，最多 5 条；用户在刷题页可随时查看，不按提交次数解锁"
           />
         </el-form-item>
         <el-form-item label="五语言答案">
@@ -273,37 +329,89 @@
         <el-button type="primary" :loading="importing" @click="importCases">导入</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="problemImportDialog"
+      title="批量导入题目"
+      width="640px"
+      :close-on-click-modal="false"
+    >
+      <el-alert title="填写说明" type="info" :closable="false" show-icon class="import-alert">
+        先下载空白模板，任选一种方式填写：在“批量填写”工作表每行填写一道题，或在“填写模板”工作表填写一道题。导入成功后题目保存为草稿，仍需验题发布。
+      </el-alert>
+      <div class="import-block">
+        <div class="import-title">1. 下载空白模板</div>
+        <el-button :loading="templateDownloading" @click="downloadImportTemplate">下载 Excel 模板</el-button>
+      </div>
+      <div class="import-block">
+        <div class="import-title">2. 上传填写后的表格</div>
+        <el-upload
+          v-model:file-list="problemImportFileList"
+          drag
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          :auto-upload="false"
+          :limit="1"
+          :on-change="handleProblemImportChange"
+          :on-remove="handleProblemImportRemove"
+          :on-exceed="handleProblemImportExceed"
+        >
+          <div class="el-upload__text">将 Excel 文件拖到此处，或 <em>点击选择</em></div>
+          <template #tip>
+            <div class="el-upload__tip">仅支持 .xlsx，大小不超过 20MB；一次最多导入 200 道题。</div>
+          </template>
+        </el-upload>
+      </div>
+      <template #footer>
+        <el-button @click="problemImportDialog = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="problemImporting"
+          :disabled="!problemImportFile"
+          @click="submitProblemImport"
+        >
+          开始导入
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { h, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   addTestCase,
+  batchDeleteProblems,
+  cancelProblemJob,
+  createProblemImportJob,
+  createProblemPublishJob,
   createProblemVersion,
   createProblem,
   deleteProblem,
   deleteTestCase,
+  downloadProblemImportTemplate,
+  downloadProblemJobReport,
   getAdminProblem,
+  getProblemJob,
   importTestCases,
+  listProblemJobs,
+  listProblemJobItems,
   listAdminProblems,
   listProblemVersions,
   listTags,
   listTestCases,
   publishProblemVersion,
+  retryProblemJob,
   updateProblem,
   updateTestCase,
 } from '../../api/problem'
 import { getAdminAnswer } from '../../api/answer'
 import {
   DIFFICULTIES,
-  PROBLEM_TYPES,
   COMPLEXITIES,
   JUDGE_LANGUAGES,
   DEFAULT_CODE_TEMPLATES,
   difficultyOf,
-  typeLabel,
   languageLabel,
 } from '../../utils/problem'
 import { useScrollPreserver } from '../../utils/scroll'
@@ -316,8 +424,20 @@ const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
 const keyword = ref('')
+const difficultyFilter = ref(null)
+const tagFilter = ref(null)
 const loading = ref(false)
+const problemTableRef = ref()
+const selectedProblems = ref([])
+const batchPublishing = ref(false)
+const batchDeleting = ref(false)
 const { preserveScroll } = useScrollPreserver()
+const SKILL_CATEGORIES = [
+  { value: 'DATA_STRUCTURE', label: '数据结构' },
+  { value: 'ALGORITHM', label: '算法' },
+  { value: 'DESIGN', label: '设计' },
+  { value: 'ENGINEERING', label: '基础架构' },
+]
 
 const dialog = ref(false)
 const editingId = ref(null)
@@ -328,7 +448,7 @@ const form = reactive(blankForm())
 const rules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
   difficulty: [{ required: true, message: '请选择难度', trigger: 'change' }],
-  type: [{ required: true, message: '请选择题型', trigger: 'change' }],
+  skillCategory: [{ required: true, message: '请选择主类别', trigger: 'change' }],
   referenceAnswer: [{ required: true, message: '请输入参考答案', trigger: 'blur' }],
 }
 
@@ -343,6 +463,15 @@ const importDialog = ref(false)
 const importText = ref('')
 const importing = ref(false)
 
+const problemImportDialog = ref(false)
+const problemImportFileList = ref([])
+const problemImportFile = ref(null)
+const templateDownloading = ref(false)
+const problemImporting = ref(false)
+const asyncJobs = reactive([])
+let jobPollTimer = null
+const jobDismissTimers = new Map()
+
 const versionDialog = ref(false)
 const versionProblem = ref(null)
 const versions = ref([])
@@ -356,6 +485,7 @@ function blankForm() {
     title: '',
     difficulty: 1,
     type: 'PROGRAMMING',
+    skillCategory: 'ALGORITHM',
     description: '',
     inputDesc: '',
     outputDesc: '',
@@ -394,6 +524,8 @@ async function load() {
       pageNum: pageNum.value,
       pageSize: pageSize.value,
       keyword: keyword.value || undefined,
+      difficulty: difficultyFilter.value ?? undefined,
+      tagId: tagFilter.value ?? undefined,
     })
     rows.value = page.records
     total.value = page.total
@@ -410,6 +542,11 @@ function search() {
 async function changePage(page) {
   pageNum.value = page
   await preserveScroll(load)
+}
+
+async function changePageSize() {
+  pageNum.value = 1
+  await load()
 }
 
 function openCreate() {
@@ -430,6 +567,7 @@ async function openEdit(row) {
     title: detail.title,
     difficulty: detail.difficulty,
     type: detail.type,
+    skillCategory: detail.skillCategory ?? 'ALGORITHM',
     description: detail.description ?? '',
     inputDesc: detail.inputDesc ?? '',
     outputDesc: detail.outputDesc ?? '',
@@ -492,9 +630,179 @@ async function removeProblem(row) {
   }
   await deleteProblem(row.id)
   ElMessage.success('已删除')
+  clearProblemSelection()
   await load()
 }
 
+function handleProblemSelectionChange(selection) {
+  selectedProblems.value = selection
+}
+
+function clearProblemSelection() {
+  problemTableRef.value?.clearSelection()
+  selectedProblems.value = []
+}
+
+async function batchPublishSelected() {
+  const ids = selectedProblems.value.map((row) => row.id)
+  if (!ids.length) return
+  if (ids.length > 50) {
+    ElMessage.warning('一次最多发布 50 道题，请减少跨页选择后重试')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将异步处理所选的 ${ids.length} 道题目。系统会自动验题，验题通过的题目再发布。`,
+      '批量发布',
+      { type: 'info', confirmButtonText: '创建发布任务', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  batchPublishing.value = true
+  try {
+    const created = await createProblemPublishJob(ids, newIdempotencyKey())
+    clearProblemSelection()
+    trackJob(created, 'PUBLISH')
+    ElMessage.success('发布任务已创建，可以继续其他操作')
+  } catch (error) {
+    const message = error?.response?.data?.message || error?.message || '创建发布任务失败'
+    ElMessage.error(message)
+  } finally {
+    batchPublishing.value = false
+  }
+}
+async function batchDeleteSelected() {
+  const rows = selectedProblems.value
+  if (!rows.length) return
+  if (rows.length > 100) {
+    ElMessage.warning('一次最多删除 100 道题，请减少跨页选择后重试')
+    return
+  }
+  const publishedCount = rows.filter((row) => row.versionId).length
+  const warning = publishedCount > 0
+    ? `其中 ${publishedCount} 道已发布，删除后会从用户端下架；历史提交记录会保留。`
+    : '历史提交记录会保留。'
+  try {
+    await ElMessageBox.confirm(
+      `确定删除所选的 ${rows.length} 道题目？${warning}`,
+      '批量删除题目',
+      {
+        type: 'warning',
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+        confirmButtonClass: 'el-button--danger',
+      },
+    )
+  } catch {
+    return
+  }
+  batchDeleting.value = true
+  try {
+    const result = await batchDeleteProblems(rows.map((row) => row.id))
+    clearProblemSelection()
+    await load()
+    const failed = result.results.filter((item) => !item.success)
+    if (!failed.length) {
+      ElMessage.success(`已删除 ${result.deletedCount} 道题目`)
+      return
+    }
+    const detail = failed
+      .map((item) => `${item.title || `题目 #${item.problemId}`}：${item.message}`)
+      .join('\n')
+    await ElMessageBox.alert(
+      h(
+        'div',
+        { style: 'white-space: pre-line; max-height: 360px; overflow: auto; line-height: 1.6;' },
+        `成功删除 ${result.deletedCount} 道，失败 ${result.failedCount} 道。\n\n${detail}`,
+      ),
+      '批量删除结果',
+      { type: result.deletedCount > 0 ? 'warning' : 'error', confirmButtonText: '知道了' },
+    ).catch(() => {})
+  } catch (error) {
+    const message = error?.response?.data?.message || error?.message || '批量删除失败'
+    await ElMessageBox.alert(
+      h('div', { style: 'white-space: pre-line; max-height: 360px; overflow: auto; line-height: 1.6;' }, message),
+      '批量删除失败',
+      { type: 'error', confirmButtonText: '知道了' },
+    ).catch(() => {})
+  } finally {
+    batchDeleting.value = false
+  }
+}
+
+function openProblemImport() {
+  problemImportFileList.value = []
+  problemImportFile.value = null
+  problemImportDialog.value = true
+}
+
+async function downloadImportTemplate() {
+  templateDownloading.value = true
+  try {
+    const blob = await downloadProblemImportTemplate()
+    const url = URL.createObjectURL(blob)
+    try {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = '题目批量导入模板.xlsx'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  } finally {
+    templateDownloading.value = false
+  }
+}
+
+function handleProblemImportChange(uploadFile) {
+  const raw = uploadFile.raw
+  if (!raw) {
+    problemImportFile.value = null
+    return
+  }
+  if (!raw.name.toLowerCase().endsWith('.xlsx')) {
+    ElMessage.error('请选择 .xlsx 格式的 Excel 文件')
+    problemImportFileList.value = []
+    problemImportFile.value = null
+    return
+  }
+  if (raw.size > 20 * 1024 * 1024) {
+    ElMessage.error('导入文件不能超过 20MB')
+    problemImportFileList.value = []
+    problemImportFile.value = null
+    return
+  }
+  problemImportFile.value = raw
+}
+
+function handleProblemImportRemove() {
+  problemImportFile.value = null
+}
+
+function handleProblemImportExceed() {
+  ElMessage.warning('一次只能选择一个 Excel 文件，请先移除已选文件')
+}
+
+async function submitProblemImport() {
+  if (!problemImportFile.value) return
+  problemImporting.value = true
+  try {
+    const created = await createProblemImportJob(problemImportFile.value, newIdempotencyKey())
+    trackJob(created, 'IMPORT')
+    ElMessage.success('导入任务已创建，可以继续其他操作')
+    problemImportDialog.value = false
+    problemImportFileList.value = []
+    problemImportFile.value = null
+  } catch (error) {
+    const message = error?.response?.data?.message || error?.message || '创建导入任务失败'
+    ElMessage.error(message)
+  } finally {
+    problemImporting.value = false
+  }
+}
 async function openVersions(row) {
   versionProblem.value = row
   versionDialog.value = true
@@ -627,21 +935,259 @@ async function importCases() {
   }
 }
 
+function newIdempotencyKey() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+function isTerminalJob(status) {
+  return ['SUCCEEDED', 'PARTIAL_SUCCEEDED', 'FAILED', 'CANCELED'].includes(status)
+}
+
+function jobStatusMeta(status) {
+  const values = {
+    QUEUED: ['排队中', 'info'],
+    RUNNING: ['处理中', 'primary'],
+    SUCCEEDED: ['已完成', 'success'],
+    PARTIAL_SUCCEEDED: ['部分成功', 'warning'],
+    FAILED: ['失败', 'danger'],
+    CANCEL_REQUESTED: ['正在取消', 'warning'],
+    CANCELED: ['已取消', 'info'],
+  }
+  const [label, type] = values[status] || [status, 'info']
+  return { label, type }
+}
+
+function trackJob(created, type) {
+  clearJobDismissTimer(created.jobId)
+  const current = asyncJobs.find((job) => job.jobId === created.jobId)
+  if (current) {
+    Object.assign(current, { status: created.status, notified: false })
+  } else {
+    asyncJobs.unshift({
+      jobId: created.jobId,
+      type,
+      status: created.status,
+      totalCount: 0,
+      successCount: 0,
+      skippedCount: 0,
+      failedCount: 0,
+      progressPercent: 0,
+      reportAvailable: false,
+      retryable: false,
+      notified: false,
+    })
+    if (asyncJobs.length > 5) asyncJobs.splice(5)
+  }
+  pollJobs()
+  if (!jobPollTimer) jobPollTimer = window.setInterval(pollJobs, 1500)
+}
+
+let pollingJobs = false
+async function pollJobs() {
+  if (pollingJobs) return
+  pollingJobs = true
+  try {
+    const active = asyncJobs.filter((job) => !isTerminalJob(job.status))
+    await Promise.all(active.map(async (job) => {
+      try {
+        const fresh = await getProblemJob(job.jobId)
+        Object.assign(job, fresh)
+        if (isTerminalJob(fresh.status) && !job.notified) {
+          job.notified = true
+          scheduleJobDismiss(job.jobId)
+          await notifyJobFinished(job)
+        }
+      } catch (error) {
+        job.errorMessage = error?.response?.data?.message || error?.message || '任务状态刷新失败'
+      }
+    }))
+    if (!asyncJobs.some((job) => !isTerminalJob(job.status)) && jobPollTimer) {
+      window.clearInterval(jobPollTimer)
+      jobPollTimer = null
+    }
+  } finally {
+    pollingJobs = false
+  }
+}
+
+async function notifyJobFinished(job) {
+  const type = job.type === 'IMPORT' ? '批量导入' : '批量发布'
+  if (job.status === 'SUCCEEDED') {
+    ElMessage.success(`${type}完成：成功 ${job.successCount}，跳过 ${job.skippedCount}`)
+    if (job.type === 'IMPORT') {
+      pageNum.value = 1
+      keyword.value = ''
+    }
+    await load()
+    return
+  }
+  if (job.status === 'CANCELED') {
+    ElMessage.info(`${type}已取消`)
+    if (job.type === 'PUBLISH') await load()
+    return
+  }
+  let details = ''
+  if (job.type === 'PUBLISH' && job.failedCount > 0) {
+    try {
+      const page = await listProblemJobItems(job.jobId, { pageNum: 1, pageSize: 100 })
+      details = (page.records || [])
+        .filter((item) => ['VALIDATION_FAILED', 'CONFLICT', 'FAILED'].includes(item.status))
+        .map((item) => `题目 #${item.problemId}：${item.errorMessage || item.errorCode || '处理失败'}`)
+        .join('\n')
+    } catch {
+      details = ''
+    }
+  }
+  const summary = `${type}${job.status === 'CANCELED' ? '已取消' : '已结束'}：成功 ${job.successCount}，跳过 ${job.skippedCount}，失败 ${job.failedCount}。${job.errorMessage || ''}${details ? `\n\n${details}` : ''}`
+  if (job.type === 'PUBLISH') await load()
+  await ElMessageBox.alert(summary, `${type}结果`, {
+    type: job.status === 'PARTIAL_SUCCEEDED' ? 'warning' : 'error',
+    confirmButtonText: '知道了',
+  }).catch(() => {})
+}
+
+async function retryJob(job) {
+  try {
+    const updated = await retryProblemJob(job.jobId)
+    Object.assign(job, updated, { notified: false })
+    trackJob({ jobId: job.jobId, status: updated.status }, job.type)
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || error?.message || '重试任务失败')
+  }
+}
+
+async function cancelJob(job) {
+  try {
+    const updated = await cancelProblemJob(job.jobId)
+    const terminal = isTerminalJob(updated.status)
+    Object.assign(job, updated, { notified: terminal })
+    ElMessage.info('已提交取消请求，正在执行的题目会完成提交')
+    if (terminal) {
+      scheduleJobDismiss(job.jobId)
+    } else {
+      pollJobs()
+      if (!jobPollTimer) jobPollTimer = window.setInterval(pollJobs, 1500)
+    }
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || error?.message || '取消任务失败')
+  }
+}
+
+async function downloadJobReport(job) {
+  try {
+    const blob = await downloadProblemJobReport(job.jobId)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `题目任务错误报告-${job.jobId}.txt`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || error?.message || '下载错误报告失败')
+  }
+}
+
+function dismissJob(jobId) {
+  clearJobDismissTimer(jobId)
+  const index = asyncJobs.findIndex((job) => job.jobId === jobId)
+  if (index >= 0) asyncJobs.splice(index, 1)
+  if (!asyncJobs.length && jobPollTimer) {
+    window.clearInterval(jobPollTimer)
+    jobPollTimer = null
+  }
+}
+
+function scheduleJobDismiss(jobId, delay = 3000) {
+  clearJobDismissTimer(jobId)
+  const timer = window.setTimeout(() => {
+    jobDismissTimers.delete(jobId)
+    dismissJob(jobId)
+  }, delay)
+  jobDismissTimers.set(jobId, timer)
+}
+
+function clearJobDismissTimer(jobId) {
+  const timer = jobDismissTimers.get(jobId)
+  if (timer) {
+    window.clearTimeout(timer)
+    jobDismissTimers.delete(jobId)
+  }
+}
+
+async function loadRecentJobs() {
+  try {
+    const jobs = await listProblemJobs(5, true)
+    for (const job of jobs) {
+      if (asyncJobs.some((item) => item.jobId === job.jobId)) continue
+      const terminal = isTerminalJob(job.status)
+      asyncJobs.push({ ...job, notified: terminal })
+      if (terminal) scheduleJobDismiss(job.jobId)
+    }
+    if (asyncJobs.some((job) => !isTerminalJob(job.status)) && !jobPollTimer) {
+      jobPollTimer = window.setInterval(pollJobs, 1500)
+    }
+  } catch {
+    // 任务历史加载失败不影响题目管理主流程，新建任务后仍会显示进度。
+  }
+}
+
 onMounted(async () => {
+  loadRecentJobs()
   tags.value = await listTags()
   await load()
+})
+onUnmounted(() => {
+  if (jobPollTimer) window.clearInterval(jobPollTimer)
+  for (const timer of jobDismissTimers.values()) window.clearTimeout(timer)
+  jobDismissTimers.clear()
 })
 </script>
 
 <style scoped>
+.problem-management-page { min-width: 0; }
+.management-card {
+  padding: 18px;
+  border: 1px solid #e8edf7;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 32px rgba(45, 79, 145, 0.07);
+}
 .bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #edf1f8;
+  border-radius: 12px;
+  background: #f8faff;
 }
+.async-job-panel { margin-bottom: 14px; border: 1px solid var(--el-border-color-light); border-radius: 8px; background: var(--el-bg-color); overflow: hidden; }
+.async-job-row { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(160px, 240px) auto; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.async-job-row:last-child { border-bottom: 0; }
+.async-job-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.async-job-summary { color: var(--el-text-color-secondary); font-size: 13px; }
+.async-job-progress { min-width: 130px; }
+.async-job-error { grid-column: 1 / 3; grid-row: 2; color: var(--el-color-danger); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.async-job-actions { grid-column: 3; grid-row: 1; display: flex; justify-content: flex-end; }
 .search {
-  width: 240px;
+  width: 250px;
+}
+.filter {
+  width: 150px;
+}
+.tag-filter { width: 170px; }
+.management-card :deep(.el-table th.el-table__cell) {
+  background: #f3f6ff;
+  color: #3f4a60;
+  font-weight: 650;
+}
+.management-card :deep(.el-table) {
+  border-radius: 10px;
+  overflow: hidden;
 }
 .spacer {
   flex: 1;
@@ -658,7 +1204,9 @@ onMounted(async () => {
   font-size: 12px;
 }
 .pager {
-  margin-top: 12px;
+  display: flex;
+  margin-top: 18px;
+  justify-content: flex-end;
 }
 .full {
   width: 100%;
@@ -710,4 +1258,7 @@ onMounted(async () => {
 .validation-list { display: grid; gap: 3px; margin-top: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
 .validation-list .failed { color: var(--el-color-danger); }
 .validation-list .passed { color: var(--el-color-success); }
+.import-alert { margin-bottom: 16px; line-height: 1.6; }
+.import-block { margin-bottom: 18px; }
+.import-title { margin-bottom: 8px; font-weight: 600; color: var(--el-text-color-primary); }
 </style>

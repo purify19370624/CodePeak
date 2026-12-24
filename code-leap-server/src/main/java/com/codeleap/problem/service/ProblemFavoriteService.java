@@ -28,7 +28,6 @@ public class ProblemFavoriteService {
     }
 
     public List<FavoriteFolderVO> folders(long userId) {
-        ensureDefaultFolder(userId);
         List<FavoriteFolderSummaryRow> folderRows = mapper.selectFolders(userId);
         Map<Long, List<FavoriteProblemVO>> itemsByFolder = new LinkedHashMap<>();
         for (FavoriteFolderItemRow item : mapper.selectFolderItems(userId)) {
@@ -53,6 +52,16 @@ public class ProblemFavoriteService {
             throw new BizException(HttpStatus.CONFLICT, "收藏夹创建失败，请重试");
         }
         return new FavoriteFolderVO(folder.getId(), folder.getName(), 0, List.of());
+    }
+
+    @Transactional
+    public void deleteFolder(long userId, long folderId) {
+        FavoriteFolderSummaryRow folder = mapper.selectOwnedFolder(userId, folderId);
+        if (folder == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "收藏夹不存在");
+        }
+        mapper.deleteFolderItems(userId, folderId);
+        mapper.deleteFolder(userId, folderId);
     }
 
     @Transactional
@@ -81,17 +90,18 @@ public class ProblemFavoriteService {
     @Transactional
     public void add(long userId, long problemId) {
         List<FavoriteFolderVO> folders = folders(userId);
+        if (folders.isEmpty()) {
+            mapper.insertFolderIgnore(userId, DEFAULT_FOLDER);
+            folders = folders(userId);
+        }
+        if (folders.isEmpty()) {
+            throw new BizException(HttpStatus.CONFLICT, "默认收藏夹创建失败，请重试");
+        }
         addToFolder(userId, folders.get(0).id(), problemId);
     }
 
     public void remove(long userId, long problemId) {
         mapper.deleteProblemEverywhere(userId, problemId);
-    }
-
-    private void ensureDefaultFolder(long userId) {
-        if (mapper.countFolders(userId) == 0) {
-            mapper.insertFolderIgnore(userId, DEFAULT_FOLDER);
-        }
     }
 
     private void requirePublished(long problemId) {

@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import tools.jackson.databind.ObjectMapper;
 
-/** 诊断、渐进提示、答案解锁、复习标记、掌握判定和下一题选择的完整学习闭环。 */
+/** 诊断、自由提示、任意提交解锁答案、复习标记、掌握判定和下一题选择的完整学习闭环。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -67,7 +67,7 @@ class LearningFlowTests {
     @Autowired CapturingEmailSender emailSender;
 
     @Test
-    void failedAttemptsUnlockHintsAndReferenceThenScheduleReviewAndNextProblem() throws Exception {
+    void anySubmissionUnlocksReferenceAndHintsAreFreelyAvailable() throws Exception {
         Session learner = register("learning_owner");
         Session independent = register("learning_independent");
         Session compileOnly = register("learning_compile_only");
@@ -76,7 +76,7 @@ class LearningFlowTests {
             "先检查左右指针移动条件", "用最小样例逐步跟踪指针");
         PublishedProblem next = createPublished("学习闭环题二", tag.getId(), "提示一", "提示二");
 
-        // 两次都无法编译不能通过重复提交空壳代码解锁完整答案；提示仍可用于修复编译。
+        // 编译错误同样算提交过一次，可以立即查看答案；提示始终全部可用。
         insertSubmission(compileOnly.id, first, "CE", LocalDateTime.now().minusMinutes(4));
         insertSubmission(compileOnly.id, first, "CE", LocalDateTime.now().minusMinutes(3));
         mvc.perform(get("/answer/" + first.problemId + "/access")
@@ -84,12 +84,23 @@ class LearningFlowTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.failedAttempts").value(2))
             .andExpect(jsonPath("$.data.availableHintCount").value(2))
-            .andExpect(jsonPath("$.data.unlocked").value(false));
+            .andExpect(jsonPath("$.data.unlocked").value(true));
 
         mvc.perform(get("/learning/problems/" + first.problemId).header("Authorization", "Bearer " + learner.token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.masteryStatus").value("NOT_STARTED"))
-            .andExpect(jsonPath("$.data.availableHintCount").value(0));
+            .andExpect(jsonPath("$.data.hintCount").value(2))
+            .andExpect(jsonPath("$.data.availableHintCount").value(2));
+
+        // 没有提交过也可以任意查看全部提示，不再按失败次数逐级开放。
+        mvc.perform(get("/learning/problems/" + first.problemId + "/hints/1")
+                .header("Authorization", "Bearer " + learner.token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.content").value("先检查左右指针移动条件"));
+        mvc.perform(get("/learning/problems/" + first.problemId + "/hints/2")
+                .header("Authorization", "Bearer " + learner.token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.content").value("用最小样例逐步跟踪指针"));
 
         LocalDateTime now = LocalDateTime.now().withNano(0);
         JudgeSubmission firstFailure = insertSubmission(learner.id, first, "WA", now.minusMinutes(30));
@@ -99,8 +110,8 @@ class LearningFlowTests {
             .andExpect(jsonPath("$.data.masteryStatus").value("LEARNING"))
             .andExpect(jsonPath("$.data.diagnosis.category").value("WRONG_ANSWER"))
             .andExpect(jsonPath("$.data.diagnosis.failedCaseNo").value(2))
-            .andExpect(jsonPath("$.data.availableHintCount").value(1))
-            .andExpect(jsonPath("$.data.referenceUnlocked").value(false));
+            .andExpect(jsonPath("$.data.availableHintCount").value(2))
+            .andExpect(jsonPath("$.data.referenceUnlocked").value(true));
 
         mvc.perform(get("/learning/problems/" + first.problemId + "/hints/1")
                 .header("Authorization", "Bearer " + learner.token))
@@ -108,7 +119,8 @@ class LearningFlowTests {
             .andExpect(jsonPath("$.data.content").value("先检查左右指针移动条件"));
         mvc.perform(get("/learning/problems/" + first.problemId + "/hints/2")
                 .header("Authorization", "Bearer " + learner.token))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.content").value("用最小样例逐步跟踪指针"));
 
         insertSubmission(learner.id, first, "CE", now.minusMinutes(20));
         mvc.perform(get("/answer/" + first.problemId + "/access")
@@ -129,11 +141,11 @@ class LearningFlowTests {
             .andExpect(jsonPath("$.data.nextReviewAt").isNotEmpty())
             .andExpect(jsonPath("$.data.nextProblem.id").value(next.problemId));
 
-        // 新用户尚无提交时，学习教练只做题目定位和一次版本内提交查询。
+        // 新用户尚无提交时，学习状态查询只包含版本、提交和提示数量查询。
         queryCount.reset();
         learningService.overview(independent.id, first.problemId);
         int initialQueries = queryCount.get();
-        assertTrue(initialQueries <= 3, "首次学习状态查询出现回归：" + initialQueries + " 条 SQL");
+        assertTrue(initialQueries <= 4, "首次学习状态查询出现回归：" + initialQueries + " 条 SQL");
 
         mvc.perform(get("/learning/dashboard").header("Authorization", "Bearer " + learner.token))
             .andExpect(status().isOk())

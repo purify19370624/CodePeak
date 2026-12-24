@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import com.codeleap.problem.dto.DailyProblemOptionVO;
@@ -60,14 +62,16 @@ public class DailyProblemService {
 
         DailyRecommendationConfig todayConfig = readConfig(today, false);
         if (todayConfig != null) {
-            List<DailyProblemRow> candidates = readPublishedCandidates();
+            List<DailyProblemRow> candidates = readCandidatesFor(todayConfig);
             if (!candidates.isEmpty()) {
                 return sample(today, todayConfig, candidates, "MYSQL");
             }
         }
 
         DailyRecommendationConfig previous = readConfig(today, true);
-        List<DailyProblemRow> candidates = readPublishedCandidates();
+        List<DailyProblemRow> candidates = previous == null
+            ? readPublishedCandidates()
+            : readCandidatesFor(previous);
         if (candidates.isEmpty()) {
             return null;
         }
@@ -103,13 +107,41 @@ public class DailyProblemService {
         }
     }
 
+    private List<DailyProblemRow> readCandidatesFor(DailyRecommendationConfig config) {
+        List<DailyProblemRow> candidates = readPublishedCandidates();
+        if (candidates.isEmpty() || !DailyProblemVO.YESTERDAY_TOP.equals(config.algorithmMode())) {
+            return candidates;
+        }
+        try {
+            List<Long> topIds = mapper.selectTopProblemIds(config.sourceDate(), clamp(config.limitN()));
+            if (topIds == null || topIds.isEmpty()) return candidates;
+            Map<Long, DailyProblemRow> byId = new HashMap<>();
+            for (DailyProblemRow candidate : candidates) byId.put(candidate.getId(), candidate);
+            List<DailyProblemRow> ordered = new ArrayList<>(candidates.size());
+            for (Long id : topIds) {
+                DailyProblemRow candidate = byId.remove(id);
+                if (candidate != null) ordered.add(candidate);
+            }
+            for (DailyProblemRow candidate : candidates) {
+                if (byId.containsKey(candidate.getId())) ordered.add(candidate);
+            }
+            return ordered;
+        } catch (DataAccessException error) {
+            log.warn("Unable to restore yesterday's top problems; using published candidate order: {}",
+                error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+            return candidates;
+        }
+    }
+
     private DailyProblemVO sample(LocalDate today, DailyRecommendationConfig config,
                                   List<DailyProblemRow> candidates, String source) {
-        List<DailyProblemRow> shuffled = new ArrayList<>(candidates);
-        Collections.shuffle(shuffled, new Random(today.toEpochDay()));
+        List<DailyProblemRow> selectedPool = new ArrayList<>(candidates);
+        if (!DailyProblemVO.YESTERDAY_TOP.equals(config.algorithmMode())) {
+            Collections.shuffle(selectedPool, new Random(today.toEpochDay()));
+        }
         int limitN = clamp(config.limitN());
-        List<DailyProblemOptionVO> selected = shuffled.stream()
-            .limit(Math.min(limitN, shuffled.size()))
+        List<DailyProblemOptionVO> selected = selectedPool.stream()
+            .limit(Math.min(limitN, selectedPool.size()))
             .map(DailyProblemOptionVO::of)
             .toList();
         DailyProblemOptionVO first = selected.get(0);

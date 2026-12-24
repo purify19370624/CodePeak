@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.codeleap.common.BizException;
+import com.codeleap.common.RedisKeyCleanup;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +65,16 @@ public class JudgeRateLimiter {
         }
         if (!consumeLocally(userId, minute)) {
             throw tooManyRequests();
+        }
+    }
+
+    public void purgeUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        localWindows.remove(userId);
+        if (redisEnabled && redisTemplate != null) {
+            RedisKeyCleanup.deleteByPattern(redisTemplate, "codeleap:judge:rate:" + userId + ":*");
         }
     }
 

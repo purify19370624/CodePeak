@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.codeleap.common.RedisKeyCleanup;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,6 +65,13 @@ public class JudgeResultCacheService {
             }
             return null;
         }
+    }
+
+    public void purgeUser(Long userId) {
+        if (!redisEnabled || userId == null) {
+            return;
+        }
+        RedisKeyCleanup.deleteByPattern(redisTemplate, PREFIX + userId + ":*");
     }
 
     public void put(Long userId, JudgeVO result) {

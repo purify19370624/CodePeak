@@ -84,6 +84,13 @@ public class ProblemController {
             (Long) authentication.getPrincipal(), request.name()));
     }
 
+    @DeleteMapping("/favorite-folders/{folderId}")
+    public ApiResponse<Boolean> deleteFavoriteFolder(Authentication authentication,
+                                                     @PathVariable Long folderId) {
+        favoriteService.deleteFolder((Long) authentication.getPrincipal(), folderId);
+        return ApiResponse.ok(true);
+    }
+
     @PostMapping("/favorite-folders/{folderId}/problems/{problemId}")
     public ApiResponse<Boolean> addToFavoriteFolder(Authentication authentication,
                                                     @PathVariable Long folderId,

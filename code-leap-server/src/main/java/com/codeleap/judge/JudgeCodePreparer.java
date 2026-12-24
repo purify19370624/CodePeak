@@ -16,6 +16,9 @@ public final class JudgeCodePreparer {
 
     public static String prepare(JudgeLanguage language, String submittedCode, String completeTemplate) {
         String code = submittedCode == null ? "" : submittedCode;
+        if (hasHarness(language, code)) {
+            return code.stripTrailing();
+        }
         if (completeTemplate == null || completeTemplate.isBlank()) {
             return code;
         }
@@ -31,6 +34,18 @@ public final class JudgeCodePreparer {
             prepared = preamble.strip() + "\n\n" + prepared;
         }
         return prepared.stripTrailing() + "\n\n" + marker + "\n" + harness.stripLeading();
+    }
+
+    public static boolean hasHarness(JudgeLanguage language, String code) {
+        return code != null && code.contains(language.harnessMarker());
+    }
+
+    public static String stripHarness(JudgeLanguage language, String code) {
+        if (code == null) {
+            return null;
+        }
+        int markerIndex = code.indexOf(language.harnessMarker());
+        return markerIndex < 0 ? code : code.substring(0, markerIndex).stripTrailing();
     }
 
     public static boolean hasEntrypoint(JudgeLanguage language, String code) {

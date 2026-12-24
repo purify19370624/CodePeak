@@ -26,6 +26,27 @@ class JudgeCodePreparerTests {
     }
 
     @Test
+    void embeddedReferenceHarnessWrapsMethodOnlySubmissionWithoutDuplicatingItself() {
+        String reference = """
+            #include <bits/stdc++.h>
+            using namespace std;
+            class Solution { public: long long add(long long a, long long b) { return a + b; } };
+            /* __CODELEAP_HARNESS_START__ */
+            int main() { return 0; }
+            """;
+        assertTrue(JudgeCodePreparer.hasHarness(JudgeLanguage.CPP, reference));
+        String methodOnly = "class Solution { public: long long add(long long a, long long b) { return a + b; } };";
+        String prepared = JudgeCodePreparer.prepare(JudgeLanguage.CPP, methodOnly, reference);
+
+        assertEquals(reference.stripTrailing(), JudgeCodePreparer.prepare(JudgeLanguage.CPP, reference, reference));
+        assertTrue(prepared.contains("return a + b;"));
+        assertTrue(prepared.contains("/* __CODELEAP_HARNESS_START__ */\nint main()"));
+        assertEquals(1, prepared.lines().filter(line -> line.contains("int main()")).count());
+        assertFalse(JudgeCodePreparer.stripHarness(JudgeLanguage.CPP, reference)
+            .contains("__CODELEAP_HARNESS_START__"));
+    }
+
+    @Test
     void appendsSystemHarnessAfterUserMainSoConflictingEntrypointsCannotRun() {
         String template = """
             #include <bits/stdc++.h>

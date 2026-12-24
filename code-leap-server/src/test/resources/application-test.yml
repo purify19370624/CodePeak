@@ -1,4 +1,10 @@
 spring:
+  rabbitmq:
+    host: 127.0.0.1
+    port: 5672
+    username: test
+    password: test
+    virtual-host: /
   flyway:
     enabled: false
   datasource:
@@ -23,6 +29,7 @@ jwt:
 
 judge:
   base-url: ""
+  parallelism: 2
   max-submissions-per-minute: 1000
   rate-limit-redis-enabled: false
   max-active-per-user: 100
@@ -50,6 +57,9 @@ auth:
     redis-enabled: false
 
 problem:
+  jobs:
+    enabled: false
+    outbox-enabled: false
   search:
     fulltext-enabled: false
   cache:

@@ -1,5 +1,7 @@
 package com.codeleap.answer.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +12,10 @@ import java.util.stream.Collectors;
 import com.codeleap.answer.dto.ProblemSolutionCreateRequest;
 import com.codeleap.answer.dto.ProblemSolutionDetailVO;
 import com.codeleap.answer.dto.ProblemSolutionSummaryVO;
+import com.codeleap.answer.dto.SolutionInteractionStatsVO;
+import com.codeleap.answer.dto.SolutionLikeVO;
 import com.codeleap.answer.entity.ProblemSolutionPost;
+import com.codeleap.answer.mapper.ProblemSolutionInteractionMapper;
 import com.codeleap.answer.mapper.ProblemSolutionPostMapper;
 import com.codeleap.common.BizException;
 import com.codeleap.common.PageResult;
@@ -36,12 +41,17 @@ public class ProblemSolutionService {
     private final ProblemSolutionPostMapper solutionMapper;
     private final ProblemMapper problemMapper;
     private final SysUserMapper userMapper;
+    private final ProblemSolutionInteractionMapper interactionMapper;
+    private final Clock clock;
 
     public ProblemSolutionService(ProblemSolutionPostMapper solutionMapper, ProblemMapper problemMapper,
-                                  SysUserMapper userMapper) {
+                                  SysUserMapper userMapper, ProblemSolutionInteractionMapper interactionMapper,
+                                  Clock clock) {
         this.solutionMapper = solutionMapper;
         this.problemMapper = problemMapper;
         this.userMapper = userMapper;
+        this.interactionMapper = interactionMapper;
+        this.clock = clock;
     }
 
     public PageResult<ProblemSolutionSummaryVO> list(Long userId, Long problemId, int pageNum, int pageSize,
@@ -75,12 +85,39 @@ public class ProblemSolutionService {
             page.getTotalRow(), page.getPageSize(), page.getPageNumber(), page.getTotalPage());
     }
 
+    @Transactional
     public ProblemSolutionDetailVO get(Long userId, Long solutionId) {
         ProblemSolutionPost post = solutionId == null ? null : solutionMapper.selectOneById(solutionId);
         if (post == null) {
             throw new BizException(HttpStatus.NOT_FOUND, "题解不存在或已删除");
         }
+        if (userId != null && !post.getUserId().equals(userId)) {
+            interactionMapper.insertView(solutionId, userId, LocalDateTime.now(clock));
+        }
         return toDetail(post, userMapper.selectOneById(post.getUserId()), userId);
+    }
+
+    @Transactional
+    public SolutionLikeVO toggleLike(Long userId, Long solutionId) {
+        ProblemSolutionPost post = solutionId == null ? null : solutionMapper.selectOneById(solutionId);
+        if (post == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "题解不存在或已删除");
+        }
+        boolean liked = interactionMapper.countUserLike(solutionId, userId) > 0;
+        if (liked) interactionMapper.deleteLike(solutionId, userId);
+        else interactionMapper.insertLike(solutionId, userId, LocalDateTime.now(clock));
+        return new SolutionLikeVO(!liked, interactionMapper.countLikes(solutionId));
+    }
+
+    public SolutionInteractionStatsVO stats(Long userId) {
+        LocalDate today = LocalDate.now(clock);
+        LocalDateTime start = today.minusDays(1).atStartOfDay(clock.getZone()).toLocalDateTime();
+        LocalDateTime end = today.atStartOfDay(clock.getZone()).toLocalDateTime();
+        return new SolutionInteractionStatsVO(
+            interactionMapper.countAuthorViews(userId),
+            interactionMapper.countAuthorViewsBetween(userId, start, end),
+            interactionMapper.countAuthorLikes(userId),
+            interactionMapper.countAuthorLikesBetween(userId, start, end));
     }
 
     @Transactional
@@ -94,7 +131,7 @@ public class ProblemSolutionService {
         String content = request.content().trim();
         String language = normalizeLanguage(request.language());
         String code = trimToNull(request.code());
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
 
         ProblemSolutionPost post = new ProblemSolutionPost();
         post.setProblemId(problemId);
@@ -115,14 +152,18 @@ public class ProblemSolutionService {
             post.getId(), post.getProblemId(), post.getTitle(), excerpt(post.getContent()),
             post.getLanguage(), StringUtils.hasText(post.getCode()), post.getUserId(),
             authorName(author), author == null ? null : author.getAvatar(), post.getCreateTime(),
-            post.getUserId().equals(currentUserId));
+            post.getUserId().equals(currentUserId),
+            interactionMapper.countViews(post.getId()), interactionMapper.countLikes(post.getId()),
+            currentUserId != null && interactionMapper.countUserLike(post.getId(), currentUserId) > 0);
     }
 
     private ProblemSolutionDetailVO toDetail(ProblemSolutionPost post, SysUser author, Long currentUserId) {
         return new ProblemSolutionDetailVO(
             post.getId(), post.getProblemId(), post.getTitle(), post.getContent(), post.getLanguage(),
             post.getCode(), post.getUserId(), authorName(author), author == null ? null : author.getAvatar(),
-            post.getCreateTime(), post.getUpdateTime(), post.getUserId().equals(currentUserId));
+            post.getCreateTime(), post.getUpdateTime(), post.getUserId().equals(currentUserId),
+            interactionMapper.countViews(post.getId()), interactionMapper.countLikes(post.getId()),
+            currentUserId != null && interactionMapper.countUserLike(post.getId(), currentUserId) > 0);
     }
 
     private Problem requireProblem(Long problemId) {

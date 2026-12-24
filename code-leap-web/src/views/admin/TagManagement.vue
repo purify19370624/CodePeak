@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <div class="admin-list-page">
+    <section class="admin-card">
     <div class="bar">
       <h3 class="title">知识点标签</h3>
       <span class="spacer" />
@@ -20,6 +21,7 @@
         </template>
       </el-table-column>
     </el-table>
+    </section>
 
     <el-dialog v-model="dialog" :title="editingId ? '编辑知识点' : '新增知识点'" width="440px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="60px">
@@ -113,11 +115,16 @@ onMounted(load)
 </script>
 
 <style scoped>
+.admin-card { padding: 18px; border: 1px solid #e8edf7; border-radius: 16px; background: #fff; box-shadow: 0 10px 32px rgba(45,79,145,.07); }
 .bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #edf1f8;
+  border-radius: 12px;
+  background: #f8faff;
 }
 .title {
   margin: 0;

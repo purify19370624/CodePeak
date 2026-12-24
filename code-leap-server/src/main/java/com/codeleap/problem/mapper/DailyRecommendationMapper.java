@@ -53,6 +53,16 @@ public interface DailyRecommendationMapper {
                         @Param("userCount") long userCount);
 
     @Select("""
+        SELECT problem_id
+          FROM daily_stats
+         WHERE stat_date = #{statDate}
+         ORDER BY submission_count DESC, user_count DESC, problem_id ASC
+         LIMIT #{limit}
+        """)
+    List<Long> selectTopProblemIds(@Param("statDate") LocalDate statDate,
+                                   @Param("limit") int limit);
+
+    @Select("""
         SELECT config_date, limit_n, yesterday_submissions, algorithm_mode,
                previous_limit_n, source_date, candidate_count
           FROM daily_recommend_config

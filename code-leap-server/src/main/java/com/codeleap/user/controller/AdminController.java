@@ -11,6 +11,7 @@ import com.codeleap.user.service.UserService;
 
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +46,12 @@ public class AdminController {
     @PutMapping("/users/{id}/roles")
     public ApiResponse<Void> assignRoles(@PathVariable Long id, @Valid @RequestBody AssignRolesRequest req) {
         userService.assignRoles(id, req);
+        return ApiResponse.ok(null);
+    }
+
+    @DeleteMapping("/users/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        userService.deleteUser(id);
         return ApiResponse.ok(null);
     }
 

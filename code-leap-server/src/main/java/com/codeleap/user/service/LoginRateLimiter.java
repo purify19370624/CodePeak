@@ -109,6 +109,31 @@ public class LoginRateLimiter {
         }
     }
 
+    /** Removes account-scoped counters without touching counters shared by other users on an IP. */
+    public void purgeUser(String username, String email) {
+        List<String> keys = new java.util.ArrayList<>(2);
+        if (username != null && !username.isBlank()) {
+            keys.add(userKey(username));
+        }
+        if (email != null && !email.isBlank()) {
+            String emailKey = userKey(email);
+            if (!keys.contains(emailKey)) {
+                keys.add(emailKey);
+            }
+        }
+        if (keys.isEmpty()) {
+            return;
+        }
+        localWindows.keySet().removeAll(keys);
+        if (redisEnabled && redisTemplate != null) {
+            try {
+                redisTemplate.delete(keys);
+            } catch (DataAccessException e) {
+                redisUnavailable(e);
+            }
+        }
+    }
+
     private int localCount(String key) {
         long now = System.currentTimeMillis();
         FailureWindow window = localWindows.get(key);

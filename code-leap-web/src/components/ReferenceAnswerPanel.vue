@@ -67,15 +67,15 @@
             <em class="official-pill">官方</em>
           </span>
           <span class="row-excerpt">
-            {{ access.unlocked ? '查看官方解题思路、复杂度分析和完整参考代码。' : '完成两次有效未通过尝试，或通过本题后即可阅读官方题解。' }}
+            {{ access.unlocked ? '查看官方解题思路、复杂度分析和完整参考代码。' : '提交任意一次代码后即可查看官方题解，不论判题结果。' }}
           </span>
           <span class="row-tags">
             <i>文字题解</i>
             <i>完整代码</i>
-            <i v-if="!access.unlocked">待解锁</i>
+            <i v-if="!access.unlocked">提交后开放</i>
           </span>
           <span class="row-meta">
-            <span>{{ officialLoading ? '加载中…' : access.unlocked ? '已开放' : '未解锁' }}</span>
+            <span>{{ officialLoading ? '加载中…' : access.unlocked ? '已开放' : '提交后开放' }}</span>
             <b>阅读全文 <i aria-hidden="true">→</i></b>
           </span>
         </span>
@@ -113,6 +113,7 @@
             </span>
             <span class="row-meta">
               <span>{{ formatDate(item.createTime) }}</span>
+              <span class="row-engagement">阅读 {{ item.viewCount }} · 点赞 {{ item.likeCount }}</span>
               <b>阅读全文 <i aria-hidden="true">→</i></b>
             </span>
           </span>
@@ -164,6 +165,20 @@
         </header>
         <h3>{{ detail.title }}</h3>
         <div class="article-content">{{ detail.content }}</div>
+        <div class="article-engagement">
+          <span>阅读 {{ detail.viewCount }}</span>
+          <button
+            type="button"
+            :class="{ active: detail.liked }"
+            :disabled="liking"
+            @click="toggleDetailLike"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M6.5 9.2 9.3 3l.5-.2c.9 0 1.5.7 1.4 1.6l-.4 3h3.8c1.1 0 1.9.9 1.7 2l-1.1 5.4c-.2.9-1 1.5-1.9 1.5H6.5M6.5 9.2H3.2v7.1h3.3V9.2Z" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {{ detail.liked ? '已点赞' : '点赞' }} {{ detail.likeCount }}
+          </button>
+        </div>
         <section v-if="detail.code" class="article-code">
           <header>
             <span>{{ languageLabel(detail.language) }} 代码</span>
@@ -274,6 +289,7 @@ import {
   getProblemSolutions,
   getReferenceAnswer,
   publishProblemSolution,
+  toggleProblemSolutionLike,
 } from '../api/answer'
 import { JUDGE_LANGUAGES, languageLabel } from '../utils/problem'
 
@@ -299,6 +315,7 @@ const sortOrder = ref('latest')
 const solutionsLoading = ref(false)
 const detailLoading = ref(false)
 const publishing = ref(false)
+const liking = ref(false)
 const loading = ref(false)
 const detail = ref(null)
 const officialAnswer = ref(null)
@@ -423,6 +440,12 @@ async function openSolution(solutionId) {
     const result = await getProblemSolution(solutionId)
     if (requestId !== detailRequestId) return
     detail.value = result
+    const summary = solutions.value.find((item) => item.id === solutionId)
+    if (summary) {
+      summary.viewCount = result.viewCount
+      summary.likeCount = result.likeCount
+      summary.liked = result.liked
+    }
   } catch (e) {
     if (requestId !== detailRequestId) return
     ElMessage.error(e?.message || '题解加载失败')
@@ -451,6 +474,25 @@ async function openOfficial() {
   } finally {
     detailLoading.value = false
     officialLoading.value = false
+  }
+}
+
+async function toggleDetailLike() {
+  if (!detail.value?.id || liking.value) return
+  liking.value = true
+  try {
+    const result = await toggleProblemSolutionLike(detail.value.id)
+    detail.value.liked = result.liked
+    detail.value.likeCount = result.likeCount
+    const summary = solutions.value.find((item) => item.id === detail.value.id)
+    if (summary) {
+      summary.liked = result.liked
+      summary.likeCount = result.likeCount
+    }
+  } catch (e) {
+    ElMessage.error(e?.message || '点赞失败，请稍后重试')
+  } finally {
+    liking.value = false
   }
 }
 
@@ -1395,6 +1437,11 @@ defineExpose({ refreshAccess })
   font-weight: 600;
 }
 
+.row-engagement {
+  color: var(--cl-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .row-meta b i {
   display: inline-block;
   margin-left: 2px;
@@ -1404,6 +1451,55 @@ defineExpose({ refreshAccess })
 
 .official-solution-row:hover:not(:disabled) .row-meta i,
 .solution-row:hover .row-meta i { transform: translateX(2px); }
+
+.article-engagement {
+  display: flex;
+  margin-top: 18px;
+  padding: 11px 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--cl-border);
+  border-bottom: 1px solid var(--cl-border);
+  color: var(--cl-text-muted);
+  font-size: 11px;
+}
+
+.article-engagement button {
+  display: inline-flex;
+  height: 30px;
+  padding: 0 11px;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--cl-border);
+  border-radius: 999px;
+  color: var(--cl-text-secondary);
+  background: var(--cl-surface-subtle);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.article-engagement button:hover:not(:disabled) {
+  border-color: #2cbb5d;
+  color: #1a9b52;
+}
+
+.article-engagement button.active {
+  border-color: rgba(44, 187, 93, 0.45);
+  color: #1ca55a;
+  background: rgba(44, 187, 93, 0.12);
+}
+
+.article-engagement button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.article-engagement button svg {
+  width: 15px;
+  height: 15px;
+}
 
 .solution-rows {
   display: block;

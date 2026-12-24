@@ -3,7 +3,7 @@
     <header class="activity-head">
       <div v-if="heatmap" class="activity-summary">
         <h2 id="activity-heatmap-title">
-          过去一年共提交 <strong>{{ heatmap.totalSubmissions }}</strong> 次
+          {{ displayYear }}年共提交 <strong>{{ heatmap.totalSubmissions }}</strong> 次
         </h2>
         <p>
           <span>累计提交天数: <b>{{ heatmap.activeDays }}</b></span>
@@ -14,47 +14,95 @@
         <span />
         <span />
       </div>
-      <div class="period-control" aria-label="统计周期：过去一年">
-        <span>过去一年</span>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <div ref="periodControlRef" class="period-control" :class="{ 'is-open': periodMenuOpen }">
+        <button
+          ref="periodTriggerRef"
+          type="button"
+          class="period-trigger"
+          aria-haspopup="listbox"
+          :aria-expanded="periodMenuOpen"
+          aria-controls="activity-period-menu"
+          :aria-label="`统计年份：${displayYear}年`"
+          @click="periodMenuOpen = !periodMenuOpen"
+          @keydown.down.prevent="openPeriodMenu"
+          @keydown.up.prevent="openPeriodMenu"
+          @keydown.esc="periodMenuOpen = false"
+        >
+          <span>{{ displayYearLabel }}</span>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <Transition name="period-menu">
+          <div
+            v-if="periodMenuOpen"
+            id="activity-period-menu"
+            class="period-menu"
+            role="listbox"
+            aria-label="选择统计年份"
+            @keydown="handlePeriodMenuKeydown"
+          >
+            <button
+              v-for="option in yearOptions"
+              :key="option.value"
+              type="button"
+              class="period-option"
+              :class="{ selected: option.value === selectedYear }"
+              role="option"
+              :aria-selected="option.value === selectedYear"
+              :data-year="option.value"
+              @click="selectYear(option.value)"
+            >
+              <span class="period-option-label">{{ option.label }}</span>
+              <svg v-if="option.value === selectedYear" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="m3 8 3 3 7-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+        </Transition>
       </div>
     </header>
 
-    <div v-if="loading" class="heatmap-skeleton" aria-label="正在加载提交日历">
-      <span v-for="item in 53" :key="item" />
+    <div
+      v-if="loading"
+      class="heatmap-skeleton"
+      :style="{ gridTemplateColumns: `repeat(${skeletonWeeks}, 10px)` }"
+      aria-label="正在加载提交日历"
+    >
+      <span v-for="item in skeletonWeeks" :key="item" />
     </div>
 
     <div v-else-if="error" class="heatmap-state" role="alert">
       <span>{{ error }}</span>
-      <button type="button" @click="load">重新加载</button>
+      <button type="button" @click="load()">重新加载</button>
     </div>
 
     <div v-else-if="heatmap" class="calendar-wrap">
-      <div class="calendar-scroll">
+      <div ref="calendarScrollRef" class="calendar-scroll">
         <div
-          class="calendar-grid"
-          :style="{ '--week-count': weekCount }"
+          class="calendar-timeline"
           role="img"
-          :aria-label="`过去一年共提交 ${heatmap.totalSubmissions} 次，累计提交 ${heatmap.activeDays} 天，连续提交 ${heatmap.currentStreak} 天`"
+          :aria-label="`${displayYearLabel}共提交 ${heatmap.totalSubmissions} 次，累计提交 ${heatmap.activeDays} 天，连续提交 ${heatmap.currentStreak} 天`"
         >
-          <span
-            v-for="(cell, index) in cells"
-            :key="cell?.date || `pad-${index}`"
-            class="calendar-cell"
-            :class="cell ? `level-${levelOf(cell.count)}` : 'placeholder'"
-            :title="cell ? `${formatDate(cell.date)} · ${cell.count} 次提交` : undefined"
-            :data-date="cell?.date"
-            :data-count="cell?.count"
-          />
-        </div>
-        <div class="month-row" :style="{ width: `${weekCount * 15 - 5}px` }">
-          <span
-            v-for="label in monthLabels"
-            :key="label.key"
-            :style="{ left: `${label.week * 15}px` }"
-          >{{ label.text }}</span>
+          <div
+            v-for="month in monthGroups"
+            :key="month.key"
+            class="month-group"
+            :data-month="month.key"
+          >
+            <div class="calendar-grid">
+              <span
+                v-for="(cell, index) in month.cells"
+                :key="cell?.date || `pad-${month.key}-${index}`"
+                class="calendar-cell"
+                :class="cell ? `level-${levelOf(cell.count)}` : 'placeholder'"
+                :title="cell ? `${formatDate(cell.date)} · ${cell.count} 次提交` : undefined"
+                :data-date="cell?.date"
+                :data-count="cell?.count"
+              />
+            </div>
+            <div class="month-label">{{ month.label }}</div>
+          </div>
         </div>
       </div>
     </div>
@@ -62,55 +110,61 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getActivityHeatmap } from '../api/activity'
 
 const loading = ref(true)
 const error = ref('')
 const heatmap = ref(null)
+const selectedYear = ref(null)
+const availableYears = ref([])
+const periodMenuOpen = ref(false)
+const periodControlRef = ref(null)
+const periodTriggerRef = ref(null)
+const calendarScrollRef = ref(null)
 const emit = defineEmits(['loaded'])
+const fallbackYear = new Date().getFullYear()
+let loadSequence = 0
 
 function parseLocalDate(value) {
   return new Date(`${value}T12:00:00`)
 }
 
-const cells = computed(() => {
+const monthGroups = computed(() => {
   if (!heatmap.value?.days?.length) return []
-  const leading = parseLocalDate(heatmap.value.startDate).getDay()
-  const result = Array.from({ length: leading }, () => null)
-  result.push(...heatmap.value.days)
-  while (result.length % 7 !== 0) result.push(null)
-  return result
-})
-
-const weekCount = computed(() => Math.ceil(cells.value.length / 7))
-
-const monthLabels = computed(() => {
-  if (!heatmap.value?.days?.length) return []
-  const leading = parseLocalDate(heatmap.value.startDate).getDay()
-  const labels = []
-  let previousMonth = null
-  heatmap.value.days.forEach((day, index) => {
+  const groups = []
+  heatmap.value.days.forEach((day) => {
     const date = parseLocalDate(day.date)
-    const monthKey = `${date.getFullYear()}-${date.getMonth()}`
-    if (monthKey === previousMonth) return
-    previousMonth = monthKey
-    labels.push({
-      key: monthKey,
-      text: `${date.getMonth() + 1}月`,
-      week: Math.floor((leading + index) / 7),
-    })
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    let group = groups.at(-1)
+    if (group?.key !== key) {
+      group = { key, label: `${date.getMonth() + 1}月`, days: [] }
+      groups.push(group)
+    }
+    group.days.push(day)
   })
-  return labels
+  return groups.map(({ days, ...group }) => {
+    const leading = parseLocalDate(days[0].date).getDay()
+    return {
+      ...group,
+      cells: [...Array.from({ length: leading }, () => null), ...days],
+    }
+  })
 })
+
+const displayYear = computed(() => selectedYear.value ?? fallbackYear)
+const displayYearLabel = computed(() => `${displayYear.value}年`)
+const yearOptions = computed(() => availableYears.value.map((year) => ({
+  value: year,
+  label: `${year}年`,
+})))
+const skeletonWeeks = 53
 
 function levelOf(count) {
-  if (!count) return 0
-  const max = Math.max(1, heatmap.value?.maxDailyCount || 1)
-  const ratio = count / max
-  if (ratio <= 0.25) return 1
-  if (ratio <= 0.5) return 2
-  if (ratio <= 0.75) return 3
+  if (count <= 0) return 0
+  if (count === 1) return 1
+  if (count <= 3) return 2
+  if (count <= 6) return 3
   return 4
 }
 
@@ -119,21 +173,105 @@ function formatDate(value) {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    heatmap.value = await getActivityHeatmap()
-    emit('loaded', heatmap.value)
-  } catch (requestError) {
-    heatmap.value = null
-    error.value = requestError?.message || '提交日历加载失败，请稍后重试'
-  } finally {
-    loading.value = false
+async function openPeriodMenu() {
+  periodMenuOpen.value = true
+  await nextTick()
+  const options = periodControlRef.value?.querySelectorAll('[role="option"]') || []
+  const selected = Array.from(options).find((option) => option.getAttribute('aria-selected') === 'true') || options[0]
+  selected?.focus()
+}
+
+function selectYear(year) {
+  periodMenuOpen.value = false
+  periodTriggerRef.value?.focus()
+  if (year === selectedYear.value) return
+  selectedYear.value = year
+  load(year)
+}
+
+function handlePeriodMenuKeydown(event) {
+  const options = Array.from(periodControlRef.value?.querySelectorAll('[role="option"]') || [])
+  if (!options.length) return
+  const currentIndex = options.indexOf(document.activeElement)
+  let nextIndex = null
+  if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % options.length
+  if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + options.length) % options.length
+  if (event.key === 'Home') nextIndex = 0
+  if (event.key === 'End') nextIndex = options.length - 1
+  if (nextIndex !== null) {
+    event.preventDefault()
+    options[nextIndex].focus()
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    periodMenuOpen.value = false
+    periodTriggerRef.value?.focus()
   }
 }
 
-onMounted(load)
+function handleDocumentPointerDown(event) {
+  if (periodMenuOpen.value && !periodControlRef.value?.contains(event.target)) {
+    periodMenuOpen.value = false
+  }
+}
+
+function normalizeYear(value) {
+  const year = Number(value)
+  return Number.isInteger(year) && year > 0 ? year : null
+}
+
+async function load(requestedYear = selectedYear.value) {
+  const requestId = ++loadSequence
+  loading.value = true
+  error.value = ''
+  heatmap.value = null
+  let loaded = false
+  try {
+    const result = requestedYear == null
+      ? await getActivityHeatmap()
+      : await getActivityHeatmap(requestedYear)
+    if (requestId !== loadSequence) return
+    const resultYear = normalizeYear(result.year) ?? fallbackYear
+    const years = (result.availableYears || [])
+      .map(normalizeYear)
+      .filter((year) => year !== null)
+    const normalizedYears = [...new Set(years.length ? years : [resultYear])]
+    if (!normalizedYears.includes(resultYear)) normalizedYears.push(resultYear)
+    normalizedYears.sort((left, right) => right - left)
+    heatmap.value = result
+    selectedYear.value = resultYear
+    availableYears.value = normalizedYears
+    emit('loaded', { ...result, year: resultYear, periodLabel: `${resultYear}年` })
+    loaded = true
+  } catch (requestError) {
+    if (requestId !== loadSequence) return
+    heatmap.value = null
+    error.value = requestError?.message || '提交日历加载失败，请稍后重试'
+  } finally {
+    if (requestId === loadSequence) {
+      loading.value = false
+      if (loaded) {
+        await nextTick()
+        scrollToLatestMonth()
+      }
+    }
+  }
+}
+
+function scrollToLatestMonth() {
+  const scroll = calendarScrollRef.value
+  if (!scroll) return
+  scroll.scrollLeft = Math.max(0, scroll.scrollWidth - scroll.clientWidth)
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+  load()
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+})
 </script>
 
 <style scoped>
@@ -147,6 +285,8 @@ onMounted(load)
 }
 
 .activity-head {
+  position: relative;
+  z-index: 2;
   display: flex;
   min-height: 66px;
   align-items: flex-start;
@@ -183,21 +323,111 @@ onMounted(load)
 }
 
 .period-control {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.period-trigger {
   display: inline-flex;
   height: 36px;
   padding: 0 12px;
-  flex: 0 0 auto;
   align-items: center;
   gap: 12px;
+  border: 0;
   border-radius: 8px;
   color: #4d4f53;
   background: #f0f0f0;
+  cursor: pointer;
+  font: inherit;
   font-size: 14px;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.period-control svg {
+.period-trigger:hover,
+.period-trigger:focus-visible,
+.period-control.is-open .period-trigger {
+  background: #e7e8ea;
+}
+
+.period-trigger:focus-visible {
+  outline: 2px solid rgba(44, 187, 93, 0.35);
+  outline-offset: 2px;
+}
+
+.period-trigger svg {
   width: 16px;
   height: 16px;
+  transition: transform 0.16s ease;
+}
+
+.period-control.is-open .period-trigger svg {
+  transform: rotate(180deg);
+}
+
+.period-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 148px;
+  padding: 6px;
+  border: 1px solid #e8e9eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(31, 35, 41, 0.14);
+}
+
+.period-option {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 9px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 7px;
+  color: #3f4246;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.period-option:hover,
+.period-option:focus-visible {
+  background: #f3f5f4;
+  outline: none;
+}
+
+.period-option.selected {
+  color: #168b38;
+  background: #edf8ef;
+}
+
+.period-option-label {
+  min-width: max-content;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.period-option > svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.period-menu-enter-active,
+.period-menu-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.period-menu-enter-from,
+.period-menu-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
 }
 
 .calendar-wrap {
@@ -214,6 +444,17 @@ onMounted(load)
   padding: 1px 1px 5px;
   scrollbar-color: #d8d8d8 transparent;
   scrollbar-width: thin;
+}
+
+.calendar-timeline {
+  display: flex;
+  width: max-content;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.month-group {
+  flex: 0 0 auto;
 }
 
 .calendar-grid {
@@ -261,15 +502,9 @@ onMounted(load)
   visibility: hidden;
 }
 
-.month-row {
-  position: relative;
+.month-label {
   height: 24px;
   margin-top: 8px;
-}
-
-.month-row span {
-  position: absolute;
-  top: 0;
   color: #969aa0;
   font-size: 14px;
   line-height: 20px;
@@ -296,7 +531,6 @@ onMounted(load)
   display: grid;
   height: 100px;
   margin-top: 10px;
-  grid-template-columns: repeat(53, 10px);
   grid-template-rows: repeat(7, 10px);
   gap: 5px;
   overflow: hidden;
@@ -348,11 +582,15 @@ onMounted(load)
     font-size: 12px;
   }
 
-  .period-control {
+  .period-trigger {
     height: 32px;
     padding: 0 9px;
     gap: 5px;
     font-size: 12px;
+  }
+
+  .period-menu {
+    width: 140px;
   }
 }
 </style>

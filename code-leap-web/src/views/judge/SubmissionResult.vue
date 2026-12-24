@@ -4,15 +4,6 @@
       <h2>提交结果 #{{ route.params.id }}</h2>
       <div class="head-actions">
         <el-button @click="router.push('/submissions')">提交记录</el-button>
-        <el-button
-          v-if="judge"
-          type="primary"
-          :loading="resubmitting"
-          :disabled="!judge.code"
-          @click="resubmit"
-        >
-          再次提交
-        </el-button>
       </div>
     </div>
     <el-empty v-if="!loading && !judge" description="提交不存在" />
@@ -20,7 +11,6 @@
       <div class="status-line">
         <el-tag :type="judgeStatusOf(judge.status).type" size="large">{{ judgeStatusOf(judge.status).label }}</el-tag>
         <span v-if="isJudgeRunning(judge.status)" class="muted">正在后台判题，请稍候...</span>
-        <el-button :loading="refreshing" @click="refreshNow">刷新</el-button>
       </div>
       <el-alert
         v-if="pollError"
@@ -80,7 +70,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getJudge, submitJudge, waitForJudge } from '../../api/judge'
+import { getJudge, waitForJudge } from '../../api/judge'
 import { formatJudgeTime, isJudgeRunning, judgeStatusOf } from '../../utils/judge'
 import { languageLabel } from '../../utils/problem'
 
@@ -88,8 +78,6 @@ const route = useRoute()
 const router = useRouter()
 const judge = ref(null)
 const loading = ref(true)
-const refreshing = ref(false)
-const resubmitting = ref(false)
 const pollError = ref('')
 
 let timer = null
@@ -131,14 +119,11 @@ function isRetryable(error) {
   return !status || status === 408 || status === 429 || status >= 500
 }
 
-async function load(manual) {
+async function load(resetRetry = false) {
   clearTimer()
   if (!alive) return
   const currentRequest = ++requestNo
-  if (manual) {
-    refreshing.value = true
-    retryDelay = 1000
-  }
+  if (resetRetry) retryDelay = 1000
   try {
     const value = await getJudge(route.params.id, { silent: true })
     if (!alive || currentRequest !== requestNo) return
@@ -162,27 +147,7 @@ async function load(manual) {
   } finally {
     if (alive && currentRequest === requestNo) {
       loading.value = false
-      refreshing.value = false
     }
-  }
-}
-
-function refreshNow() {
-  load(true)
-}
-
-async function resubmit() {
-  if (!judge.value?.code) return
-  resubmitting.value = true
-  try {
-    const id = await submitJudge({
-      problemId: judge.value.problemId,
-      language: judge.value.language,
-      code: judge.value.code,
-    })
-    await router.push(`/submissions/${id}`)
-  } finally {
-    resubmitting.value = false
   }
 }
 

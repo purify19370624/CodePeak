@@ -1,6 +1,66 @@
 <template>
-  <div class="app-shell">
-    <header v-if="!isCatalog" class="topbar" :class="{ 'workspace-topbar': isWorkspace }">
+  <div v-if="isAdminWorkspace" class="admin-shell">
+    <aside class="admin-sidebar">
+      <router-link class="admin-brand" to="/admin">
+        <span class="admin-brand-mark">‹/›</span>
+        <strong>CodeLeap</strong>
+      </router-link>
+      <nav class="admin-side-nav" aria-label="管理后台导航">
+        <router-link
+          v-for="item in adminNav"
+          :key="item.key"
+          :to="item.to"
+          :class="{ active: isActive(item.key) }"
+        >
+          <span class="admin-nav-icon" aria-hidden="true">
+            <svg v-if="item.key === 'admin-overview'" viewBox="0 0 20 20" fill="none"><path d="m3 10 7-6 7 6M5 9v8h10V9" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <svg v-else-if="item.key === 'admin-problems'" viewBox="0 0 20 20" fill="none"><path d="m10 2 7 4-7 4-7-4 7-4Zm-7 8 7 4 7-4M3 14l7 4 7-4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <svg v-else-if="item.key === 'admin-tags'" viewBox="0 0 20 20" fill="none"><path d="M3 5h14v10H3zM6 8h8M6 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg v-else viewBox="0 0 20 20" fill="none"><circle cx="8" cy="7" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M3 17c.4-3 2.1-5 5-5s4.6 2 5 5m2-9h3M16.5 5.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span>
+          <span>{{ item.label }}</span>
+        </router-link>
+      </nav>
+      <div class="admin-sidebar-art" aria-hidden="true">
+        <span class="art-cube cube-one" /><span class="art-cube cube-two" />
+        <span class="art-laptop"><b>‹/›</b></span>
+      </div>
+    </aside>
+
+    <div class="admin-stage">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb">
+          <router-link to="/admin" aria-label="后台概览">⌂</router-link>
+          <span>/</span><span>后台管理</span><span>/</span><strong>{{ adminPageMeta[0] }}</strong>
+        </div>
+        <div class="admin-top-actions">
+          <el-dropdown trigger="click" @command="onCommand">
+            <button class="admin-account-button" type="button">
+              <el-avatar :size="32" :src="store.user?.avatar">{{ userInitial }}</el-avatar>
+              <span>{{ displayName }}</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </header>
+      <main class="admin-content">
+        <section class="admin-page-heading">
+          <div class="admin-page-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Zm-8 9 8 4.5 8-4.5M4 16.5 12 21l8-4.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          </div>
+          <div><h1>{{ adminPageMeta[0] }}</h1><p>{{ adminPageMeta[1] }}</p></div>
+        </section>
+        <router-view />
+      </main>
+    </div>
+  </div>
+
+  <div v-else class="app-shell">
+    <header v-if="!isCatalog && !isProfile" class="topbar" :class="{ 'workspace-topbar': isWorkspace }">
       <div class="topbar-inner">
         <router-link class="brand" :to="homeTarget" aria-label="CodeLeap 首页">
           <span class="brand-mark" aria-hidden="true">
@@ -26,13 +86,13 @@
         </nav>
 
         <div class="topbar-actions">
-          <router-link
+          <a
             v-if="store.isAdmin"
             class="workspace-switch"
-            :to="isAdminWorkspace ? '/' : '/admin'"
+            :href="adminPortalUrl('/admin')"
           >
-            {{ isAdminWorkspace ? '用户端' : '管理后台' }}
-          </router-link>
+            管理后台
+          </a>
 
           <el-dropdown trigger="click" @command="onCommand">
             <button class="user-trigger" type="button" aria-label="打开用户菜单">
@@ -48,7 +108,6 @@
               <el-dropdown-menu>
                 <el-dropdown-item command="profile">个人中心</el-dropdown-item>
                 <el-dropdown-item v-if="store.isAdmin && !isAdminWorkspace" command="admin">管理后台</el-dropdown-item>
-                <el-dropdown-item v-if="store.isAdmin && isAdminWorkspace" command="user-home">进入用户端</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -63,14 +122,14 @@
       </div>
     </header>
 
-    <main class="app-main" :class="{ 'workspace-main': isWorkspace }">
+    <main class="app-main" :class="{ 'workspace-main': isWorkspace, 'profile-main': isProfile }">
       <router-view v-if="isWorkspace || isCatalog || isProfile" />
       <div v-else class="standard-content">
         <router-view />
       </div>
     </main>
 
-    <el-drawer v-if="!isCatalog" v-model="mobileOpen" direction="rtl" size="min(86vw, 330px)" :with-header="false">
+    <el-drawer v-if="!isCatalog && !isProfile" v-model="mobileOpen" direction="rtl" size="min(86vw, 330px)" :with-header="false">
       <div class="mobile-panel">
         <div class="mobile-profile">
           <el-avatar :size="42" :src="store.user?.avatar">{{ userInitial }}</el-avatar>
@@ -93,9 +152,7 @@
         </nav>
         <div v-if="store.isAdmin" class="mobile-group">
           <span class="mobile-label">切换工作区</span>
-          <router-link :to="isAdminWorkspace ? '/' : '/admin'" @click="mobileOpen = false">
-            {{ isAdminWorkspace ? '进入用户端' : '进入管理后台' }}
-          </router-link>
+          <a :href="adminPortalUrl('/admin')">进入管理后台</a>
         </div>
         <button class="mobile-logout" type="button" @click="onCommand('logout')">退出登录</button>
       </div>
@@ -107,6 +164,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
+import { adminPortalUrl, isAdminPortal } from '../utils/portal'
 
 const store = useUserStore()
 const route = useRoute()
@@ -127,6 +185,13 @@ const adminNav = [
   { key: 'admin-users', label: '用户管理', to: '/admin/users' },
 ]
 
+const adminPageMeta = computed(() => ({
+  'admin-dashboard': ['后台概览', '查看题库、用户与知识点数据'],
+  'admin-problems': ['题目管理', '管理题目、设置题目属性与发布状态'],
+  'admin-tags': ['知识点管理', '维护题目分类与知识点标签'],
+  'admin-users': ['用户管理', '管理账号状态与用户信息'],
+}[route.name] || ['后台管理', '管理 CodeLeap 平台内容']))
+
 const displayName = computed(() => store.user?.nickname || store.user?.username || '我')
 const userInitial = computed(() => displayName.value.slice(0, 1).toUpperCase())
 const isWorkspace = computed(() => route.name === 'problem-detail')
@@ -134,7 +199,7 @@ const isCatalog = computed(() => route.name === 'problem-list')
 const isProfile = computed(() => route.name === 'profile')
 const isAdminWorkspace = computed(() => store.isAdmin && route.path.startsWith('/admin'))
 const primaryNav = computed(() => isAdminWorkspace.value ? adminNav : userNav)
-const homeTarget = computed(() => store.isAdmin ? '/admin' : '/')
+const homeTarget = computed(() => '/')
 
 function isActive(key) {
   if (key === 'admin-overview') return route.name === 'admin-dashboard'
@@ -155,16 +220,12 @@ async function onCommand(command) {
     return
   }
   if (command === 'admin') {
-    router.push('/admin')
-    return
-  }
-  if (command === 'user-home') {
-    router.push('/')
+    window.location.assign(adminPortalUrl('/admin'))
     return
   }
   if (command === 'logout') {
     await store.logout()
-    await router.push('/login')
+    await router.push(isAdminPortal() ? '/admin/login' : '/login')
   }
 }
 
@@ -186,6 +247,153 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
+.admin-shell {
+  display: flex;
+  min-height: 100vh;
+  color: #26334a;
+  background: #f4f7fd;
+}
+.admin-sidebar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  width: 238px;
+  height: 100vh;
+  padding: 22px 14px 18px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  border-right: 1px solid #e4eaf5;
+  background:
+    radial-gradient(circle at 15% 86%, rgba(116, 157, 255, .15), transparent 25%),
+    linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%);
+  overflow: hidden;
+}
+.admin-brand {
+  display: flex;
+  height: 48px;
+  padding: 0 12px;
+  align-items: center;
+  gap: 10px;
+  color: #192338;
+}
+.admin-brand-mark {
+  color: #1677ff;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -5px;
+  transform: translateX(-3px);
+}
+.admin-brand strong { font-size: 22px; letter-spacing: -.04em; }
+.admin-side-nav {
+  display: grid;
+  margin-top: 24px;
+  gap: 8px;
+}
+.admin-side-nav a {
+  position: relative;
+  display: flex;
+  min-height: 52px;
+  padding: 0 18px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  color: #48546a;
+  font-size: 15px;
+  font-weight: 600;
+  transition: .18s ease;
+}
+.admin-side-nav a:hover { color: #176de5; background: rgba(255,255,255,.72); }
+.admin-side-nav a.active {
+  color: #176de5;
+  background: linear-gradient(90deg, #e7f0ff, #f4f8ff);
+  box-shadow: inset 0 0 0 1px rgba(56, 125, 255, .08);
+}
+.admin-side-nav a.active::after {
+  position: absolute;
+  top: 10px;
+  right: -14px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: #1677ff;
+  content: '';
+}
+.admin-nav-icon { display: grid; width: 23px; height: 23px; place-items: center; }
+.admin-nav-icon svg { width: 21px; height: 21px; }
+.admin-sidebar-art {
+  position: relative;
+  height: 190px;
+  margin-top: auto;
+  flex: 0 0 auto;
+}
+.art-laptop {
+  position: absolute;
+  right: 28px;
+  bottom: 20px;
+  display: grid;
+  width: 112px;
+  height: 72px;
+  place-items: center;
+  border: 5px solid #dce8ff;
+  border-bottom-width: 9px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(145deg, #68a5ff, #3978ee);
+  box-shadow: 0 12px 20px rgba(55, 113, 225, .22);
+  transform: rotate(-9deg) skewY(3deg);
+}
+.art-laptop b { font-size: 30px; letter-spacing: -4px; }
+.art-cube { position: absolute; border: 1px solid #c9dcff; background: rgba(143, 180, 255, .18); transform: rotate(28deg); }
+.cube-one { top: 36px; left: 35px; width: 26px; height: 26px; }
+.cube-two { top: 72px; right: 16px; width: 15px; height: 15px; }
+.admin-stage { min-width: 0; flex: 1; }
+.admin-topbar {
+  display: flex;
+  height: 64px;
+  padding: 0 28px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(222, 230, 244, .85);
+  background: rgba(248, 251, 255, .93);
+  backdrop-filter: blur(14px);
+}
+.admin-breadcrumb { display: flex; align-items: center; gap: 10px; color: #7b879c; font-size: 14px; }
+.admin-breadcrumb a { color: #176de5; font-size: 20px; }
+.admin-breadcrumb strong { color: #25334d; font-weight: 650; }
+.admin-top-actions { display: flex; align-items: center; gap: 12px; }
+.admin-account-button { display: inline-flex; padding: 3px 6px; align-items: center; gap: 8px; border: 0; color: #354158; background: transparent; cursor: pointer; font-weight: 600; }
+.admin-content {
+  min-height: calc(100vh - 64px);
+  padding: 0 24px 34px;
+  background:
+    linear-gradient(125deg, rgba(233, 241, 255, .92), rgba(247, 250, 255, .75) 48%, rgba(236, 244, 255, .8)),
+    radial-gradient(circle at 80% 5%, rgba(92, 145, 255, .16), transparent 26%);
+}
+.admin-page-heading {
+  position: relative;
+  display: flex;
+  min-height: 104px;
+  max-width: 100%;
+  align-items: center;
+  gap: 15px;
+  overflow: hidden;
+}
+.admin-page-heading::after {
+  position: absolute;
+  top: 12px;
+  right: 9%;
+  color: rgba(45, 107, 224, .12);
+  content: '‹/›';
+  font-size: 72px;
+  font-weight: 900;
+  letter-spacing: -10px;
+  transform: rotate(-8deg);
+}
+.admin-page-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 13px; color: #3d82f4; background: linear-gradient(145deg, #dbe9ff, #f4f8ff); box-shadow: 0 8px 18px rgba(68, 126, 234, .16); }
+.admin-page-icon svg { width: 30px; height: 30px; }
+.admin-page-heading h1 { margin: 0 0 4px; color: #17243b; font-size: 28px; letter-spacing: -.03em; }
+.admin-page-heading p { margin: 0; color: #66758e; font-size: 14px; }
 .app-shell {
   min-height: 100vh;
   background: var(--cl-bg);
@@ -312,6 +520,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .workspace-switch:hover {
@@ -366,6 +575,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .app-main {
   min-height: calc(100vh - var(--cl-header-height));
+}
+
+.profile-main {
+  min-height: 100dvh;
 }
 
 .workspace-main {
@@ -490,5 +703,33 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     width: min(100% - 28px, 1140px);
     padding: 24px 0 40px;
   }
+}
+
+@media (max-width: 980px) {
+  .admin-sidebar { width: 82px; padding-inline: 10px; }
+  .admin-brand { padding: 0; justify-content: center; }
+  .admin-brand strong, .admin-side-nav a > span:last-child { display: none; }
+  .admin-side-nav a { padding: 0; justify-content: center; }
+  .admin-side-nav a.active::after { right: -10px; }
+  .admin-sidebar-art { display: none; }
+  .admin-topbar { padding: 0 18px; }
+  .admin-content { padding-inline: 16px; }
+}
+
+@media (max-width: 680px) {
+  .admin-shell { display: block; }
+  .admin-sidebar { position: sticky; width: 100%; height: auto; padding: 10px 12px; flex-direction: row; align-items: center; overflow-x: auto; }
+  .admin-brand { height: 40px; margin-right: 8px; }
+  .admin-brand strong { display: block; font-size: 18px; }
+  .admin-side-nav { display: flex; margin: 0; gap: 4px; }
+  .admin-side-nav a { min-height: 40px; padding: 0 12px; }
+  .admin-side-nav a > span:last-child { display: inline; }
+  .admin-side-nav a.active::after { display: none; }
+  .admin-topbar { height: 54px; padding: 0 12px; }
+  .admin-account-button span { display: none; }
+  .admin-content { min-height: 0; padding: 0 10px 24px; }
+  .admin-page-heading { min-height: 86px; }
+  .admin-page-heading::after { display: none; }
+  .admin-page-heading h1 { font-size: 23px; }
 }
 </style>

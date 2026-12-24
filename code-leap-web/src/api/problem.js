@@ -32,6 +32,7 @@ export const listTags = () => http.get('/api/problem/tags')
 export const getDailyProblem = () => http.get('/api/problem/daily')
 export const listFavoriteFolders = () => http.get('/api/problem/favorite-folders')
 export const createFavoriteFolder = (name) => http.post('/api/problem/favorite-folders', { name })
+export const deleteFavoriteFolder = (folderId) => http.delete(`/api/problem/favorite-folders/${folderId}`)
 export const addFavoriteToFolder = (folderId, problemId) => http.post(`/api/problem/favorite-folders/${folderId}/problems/${problemId}`)
 export const removeFavoriteFromFolder = (folderId, problemId) => http.delete(`/api/problem/favorite-folders/${folderId}/problems/${problemId}`)
 export const listProblemTestCases = (problemId) => cachedRequest(
@@ -42,6 +43,41 @@ export const listProblemTestCases = (problemId) => cachedRequest(
 )
 
 export const createProblem = (data) => http.post('/api/admin/problems', data)
+export const downloadProblemImportTemplate = () =>
+  http.get('/api/admin/problems/import-template', { responseType: 'blob', timeout: 30000 })
+export const importProblemsExcel = (file) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post('/api/admin/problems/import', formData, { timeout: 120000, silent: true })
+}
+export const createProblemImportJob = (file, idempotencyKey) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post('/api/admin/problem-import-jobs', formData, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+    timeout: 120000,
+    silent: true,
+  })
+}
+export const batchPublishProblems = (problemIds) =>
+  http.post('/api/admin/problems/batch-publish', { problemIds }, { timeout: 600000, silent: true })
+export const createProblemPublishJob = (problemIds, idempotencyKey) =>
+  http.post('/api/admin/problem-publish-jobs', { problemIds }, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+    timeout: 30000,
+    silent: true,
+  })
+export const getProblemJob = (jobId) => http.get(`/api/admin/problem-jobs/${jobId}`)
+export const listProblemJobs = (limit = 10, activeOnly = false) =>
+  http.get('/api/admin/problem-jobs', { params: { limit, activeOnly } })
+export const listProblemJobItems = (jobId, params) =>
+  http.get(`/api/admin/problem-jobs/${jobId}/items`, { params })
+export const cancelProblemJob = (jobId) => http.post(`/api/admin/problem-jobs/${jobId}/cancel`)
+export const retryProblemJob = (jobId) => http.post(`/api/admin/problem-jobs/${jobId}/retry`)
+export const downloadProblemJobReport = (jobId) =>
+  http.get(`/api/admin/problem-jobs/${jobId}/report`, { responseType: 'blob', timeout: 30000 })
+export const batchDeleteProblems = (problemIds) =>
+  http.post('/api/admin/problems/batch-delete', { problemIds }, { timeout: 120000, silent: true })
 export const updateProblem = (id, data) => http.put(`/api/admin/problems/${id}`, data)
 export const deleteProblem = (id) => http.delete(`/api/admin/problems/${id}`)
 export const listAdminProblems = (params) => http.get('/api/admin/problems', { params })

@@ -1,12 +1,12 @@
 <template>
-  <AuthShell title="创建练习账号" description="填写邮箱并完成验证码验证后即可注册。">
+  <AuthShell wide title="创建练习账号" description="填写邮箱并完成验证码验证后即可注册。">
     <el-form :model="form" :rules="rules" ref="formRef" label-position="top" class="auth-form" @submit.prevent="submit">
       <div class="form-grid">
         <el-form-item label="用户名" prop="username">
           <el-input v-model="form.username" placeholder="3-50 个字符" autocomplete="username" />
         </el-form-item>
         <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="可选，默认使用用户名" />
+          <el-input v-model="form.nickname" placeholder="选填，默认同用户名" />
         </el-form-item>
       </div>
       <el-form-item label="邮箱" prop="email">
@@ -108,91 +108,15 @@ async function submit() {
 </script>
 
 <style scoped>
-.auth-form :deep(.el-form-item) {
-  margin-bottom: 14px;
-}
-
-.auth-form :deep(.el-form-item__label) {
-  height: auto;
-  margin-bottom: 5px;
-  color: #424b58;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
-.auth-form :deep(.el-input__wrapper) {
-  min-height: 42px;
-  padding: 0 12px;
-}
-
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.code-row {
-  display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr) 118px;
-  gap: 8px;
-}
-
-.send-code-button {
-  border: 1px solid var(--cl-border-strong);
-  border-radius: 6px;
-  color: #4e5867;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.send-code-button:hover:not(:disabled) {
-  border-color: var(--cl-accent);
-  color: var(--cl-accent-dark);
-}
-
-.send-code-button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.submit-button {
-  width: 100%;
-  height: 44px;
-  margin-top: 4px;
-  font-size: 14px;
-}
-
-.form-switch {
-  display: flex;
-  margin-top: 20px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  color: #7e8795;
-  font-size: 12px;
-}
-
-.form-switch a {
-  color: var(--cl-accent-dark);
-  font-weight: 650;
-}
-
-.form-switch a:hover {
-  text-decoration: underline;
+  gap: 0 12px;
 }
 
 @media (max-width: 560px) {
   .form-grid {
     grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .code-row {
-    grid-template-columns: minmax(0, 1fr) 106px;
   }
 }
 </style>

@@ -88,7 +88,8 @@ class ProblemVersionFlowTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.title").value("版本隔离测试"))
             .andExpect(jsonPath("$.data.versionNo").value(2))
-            .andExpect(jsonPath("$.data.hints.length()").value(0));
+            .andExpect(jsonPath("$.data.hints.length()").value(2))
+            .andExpect(jsonPath("$.data.hints[0]").value("先检查输入读取"));
         mvc.perform(get("/admin/problems/" + problemId).header("Authorization", "Bearer " + admin))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.hints[0]").value("先检查输入读取"));
@@ -116,7 +117,7 @@ class ProblemVersionFlowTests {
             .andExpect(status().isBadRequest());
         mvc.perform(get("/problem/" + problemId).header("Authorization", "Bearer " + user))
             .andExpect(jsonPath("$.data.title").value("版本隔离测试"))
-            .andExpect(jsonPath("$.data.hints.length()").value(0));
+            .andExpect(jsonPath("$.data.hints.length()").value(2));
     }
 
     private long createDraft(String token, String title) throws Exception {
