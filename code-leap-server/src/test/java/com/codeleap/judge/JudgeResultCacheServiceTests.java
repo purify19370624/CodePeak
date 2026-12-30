@@ -29,8 +29,10 @@ class JudgeResultCacheServiceTests {
         ObjectMapper mapper = new ObjectMapper();
         JudgeResultCacheService cache = new JudgeResultCacheService(
             redis, mapper, true, Duration.ofMinutes(30));
+        List<JudgeCaseResultVO> cases = List.of(new JudgeCaseResultVO(
+            1, "WA", 3, 4, "第 1 个测试点答案错误", "1 2\n", "5\n", "3\n"));
         JudgeVO completed = new JudgeVO(42L, 9L, "cpp", "AC", 3, 4, null,
-            null, null, null, "code", List.of());
+            null, null, null, "code", cases);
 
         cache.put(7L, completed);
 
@@ -41,6 +43,9 @@ class JudgeResultCacheServiceTests {
         when(operations.get(key.getValue())).thenReturn(json.getValue());
         JudgeVO cached = cache.get(7L, 42L);
         assertEquals(completed, cached);
+        assertEquals("1 2\n", cached.cases().get(0).input());
+        assertEquals("5\n", cached.cases().get(0).actualOutput());
+        assertEquals("3\n", cached.cases().get(0).expectedOutput());
 
         JudgeVO running = new JudgeVO(43L, 9L, "cpp", "JUDGING", 0, 0, null,
             null, null, null, "code", List.of());

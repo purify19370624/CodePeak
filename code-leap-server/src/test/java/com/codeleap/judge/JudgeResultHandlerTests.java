@@ -2,6 +2,7 @@ package com.codeleap.judge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -21,17 +22,48 @@ class JudgeResultHandlerTests {
         assertEquals(JudgeStatus.AC, caseResult.status());
         assertEquals(3, caseResult.timeMs());
         assertEquals(2, caseResult.memoryKb());
+        assertNull(caseResult.input());
+        assertNull(caseResult.actualOutput());
+        assertNull(caseResult.expectedOutput());
     }
 
     @Test
-    void wrongAnswerDoesNotLeakOutput() {
-        GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L, 1024L, Map.of("stdout", "5"));
+    void wrongAnswerReturnsActualAndExpectedOutputForComparison() {
+        GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L, 1024L, Map.of("stdout", "5\n"));
 
-        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3", 2, 1000, 256);
+        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "1 2\n", "3\n", 2, 1000, 256);
 
         assertEquals(JudgeStatus.WA, caseResult.status());
-        assertFalse(caseResult.message().contains("5"));
         assertTrue(caseResult.message().contains("第 2 个测试点"));
+        assertEquals("1 2\n", caseResult.input());
+        assertEquals("5\n", caseResult.actualOutput());
+        assertEquals("3\n", caseResult.expectedOutput());
+    }
+
+    @Test
+    void preservesAnEmptyActualOutputForWrongAnswers() {
+        GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L, 1024L, Map.of("stdout", ""));
+
+        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "3", 1, 1000, 256);
+
+        assertEquals(JudgeStatus.WA, caseResult.status());
+        assertEquals("", caseResult.actualOutput());
+        assertEquals("3", caseResult.expectedOutput());
+    }
+
+    @Test
+    void truncatesVeryLongOutputsBeforeReturningThem() {
+        GoJudgeClient.Result result = result("Accepted", 0, 1_000_000L, 1024L,
+            Map.of("stdout", "a".repeat(JudgeResultHandler.MAX_CASE_TEXT_LENGTH + 1)));
+
+        JudgeResultHandler.CaseResult caseResult = handler.judgeCase(result, "i".repeat(9000), "3",
+            1, 1000, 256);
+
+        assertEquals(JudgeStatus.WA, caseResult.status());
+        assertTrue(caseResult.actualOutput().endsWith("...(已截断)"));
+        assertTrue(caseResult.input().endsWith("...(已截断)"));
+        assertTrue(caseResult.actualOutput().length() < JudgeResultHandler.MAX_CASE_TEXT_LENGTH + 20);
+        assertTrue(caseResult.input().length() < JudgeResultHandler.MAX_CASE_TEXT_LENGTH + 20);
     }
 
     @Test

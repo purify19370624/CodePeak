@@ -23,6 +23,7 @@ import com.codeleap.problem.version.ProblemVersionReferenceSolution;
 import com.codeleap.problem.version.ProblemVersionReferenceSolutionMapper;
 import com.codeleap.problem.version.ProblemVersionMapper;
 import com.codeleap.problem.version.ProblemVersionTestCase;
+import com.codeleap.recommendation.RecommendationChangeMarker;
 import com.codeleap.problem.version.ProblemVersionTestCaseMapper;
 import com.codeleap.problem.version.FullTemplateCatalog;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -38,6 +39,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 数据库队列 + 固定 worker。任务领取时写入租约，worker 定时续租；
@@ -63,7 +66,9 @@ public class JudgeTaskService {
     private final JudgeResultCacheService resultCache;
     private final JudgeCompletionEventService completionEvents;
     private final LearningDashboardCacheService dashboardCache;
+    private final RecommendationChangeMarker recommendationChangeMarker;
     private final JudgeAdmissionService admissionService;
+    private final TransactionTemplate transactionTemplate;
     private final JudgeDiagnosisSchema diagnosisSchema;
     private final MeterRegistry meterRegistry;
     private final JudgeCapacityLimiter capacityLimiter;
@@ -88,7 +93,9 @@ public class JudgeTaskService {
                             JudgeResultCacheService resultCache,
                             JudgeCompletionEventService completionEvents,
                             LearningDashboardCacheService dashboardCache,
+                            RecommendationChangeMarker recommendationChangeMarker,
                             JudgeAdmissionService admissionService,
+                            PlatformTransactionManager transactionManager,
                             JudgeDiagnosisSchema diagnosisSchema,
                             MeterRegistry meterRegistry,
                             JudgeCapacityLimiter capacityLimiter,
@@ -111,7 +118,9 @@ public class JudgeTaskService {
         this.resultCache = resultCache;
         this.completionEvents = completionEvents;
         this.dashboardCache = dashboardCache;
+        this.recommendationChangeMarker = recommendationChangeMarker;
         this.admissionService = admissionService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.diagnosisSchema = diagnosisSchema;
         this.meterRegistry = meterRegistry;
         this.capacityLimiter = capacityLimiter;
@@ -321,7 +330,7 @@ public class JudgeTaskService {
                     List<JudgeResultHandler.CaseResult> judged = new java.util.ArrayList<>(batch.size());
                     for (int i = 0; i < results.size(); i++) {
                         JudgeResultHandler.CaseResult caseResult = resultHandler.judgeCase(
-                            results.get(i), batch.get(i).output(), batchStart + i + 1,
+                            results.get(i), batch.get(i).input(), batch.get(i).output(), batchStart + i + 1,
                             timeLimitMs, memoryLimitMb);
                         if (caseResult.status() == JudgeStatus.SE) {
                             throw new RetryableJudgeException(caseResult.message());
@@ -331,13 +340,17 @@ public class JudgeTaskService {
                         maxMemoryKb = Math.max(maxMemoryKb, caseResult.memoryKb());
                     }
                     saveCaseResults(task.getId(), batchStart + 1, judged);
+                    List<JudgeResultHandler.CaseResult> failures = new java.util.ArrayList<>();
                     for (int i = 0; i < judged.size(); i++) {
                         JudgeResultHandler.CaseResult caseResult = judged.get(i);
                         if (caseResult.status() != JudgeStatus.AC) {
-                            finish(task, caseResult.status(), maxTimeMs, maxMemoryKb, caseResult.message(),
-                                batchStart + i + 1);
-                            return;
+                            failures.add(caseResult);
                         }
+                    }
+                    if (!failures.isEmpty()) {
+                        finish(task, failures.get(0).status(), maxTimeMs, maxMemoryKb,
+                            failureMessage(failures), nextFailedCaseNo(judged, batchStart));
+                        return;
                     }
                 }
                 finish(task, JudgeStatus.AC, maxTimeMs, maxMemoryKb, null);
@@ -445,10 +458,31 @@ public class JudgeTaskService {
             row.setTimeUsedMs(result.timeMs());
             row.setMemoryUsedKb(result.memoryKb());
             row.setMessage(truncate(result.message()));
+            row.setCaseInput(result.input());
+            row.setActualOutput(result.actualOutput());
+            row.setExpectedOutput(result.expectedOutput());
             row.setCreateTime(now);
             rows.add(row);
         }
         caseResultMapper.insertRows(rows);
+    }
+
+    private static String failureMessage(List<JudgeResultHandler.CaseResult> failures) {
+        if (failures.size() == 1) {
+            return failures.get(0).message();
+        }
+        return "本次已执行的测试点中有 " + failures.size() + " 个未通过："
+            + failures.stream().map(JudgeResultHandler.CaseResult::message)
+                .collect(java.util.stream.Collectors.joining("；"));
+    }
+
+    private static int nextFailedCaseNo(List<JudgeResultHandler.CaseResult> judged, int batchStart) {
+        for (int i = 0; i < judged.size(); i++) {
+            if (judged.get(i).status() != JudgeStatus.AC) {
+                return batchStart + i + 1;
+            }
+        }
+        return batchStart + 1;
     }
 
     private void finish(JudgeSubmission task, JudgeStatus status, int timeMs, int memoryKb, String message) {
@@ -457,33 +491,43 @@ public class JudgeTaskService {
 
     private void finish(JudgeSubmission task, JudgeStatus status, int timeMs, int memoryKb, String message,
                         Integer failedCaseNo) {
+        LocalDateTime finishedAt = LocalDateTime.now();
         try {
-            LocalDateTime finishedAt = LocalDateTime.now();
-            JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
-                .set(JudgeSubmission::getStatus, status.name(), true)
-                .set(JudgeSubmission::getTimeUsedMs, timeMs, true)
-                .set(JudgeSubmission::getMemoryUsedKb, memoryKb, true)
-                .set(JudgeSubmission::getErrorMessage, truncate(message), true)
-                .set(JudgeSubmission::getLeaseOwner, null, true)
-                .set(JudgeSubmission::getLeaseUntil, null, true)
-                .set(JudgeSubmission::getNextAttemptAt, null, true)
-                .set(JudgeSubmission::getFinishedAt, finishedAt, true));
-            int updated = submissionMapper.updateByQuery(update, true, QueryWrapper.create()
-                .eq(JudgeSubmission::getId, task.getId())
-                .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
-                .eq(JudgeSubmission::getLeaseOwner, instanceId));
-            if (updated == 0) {
-                log.warn("判题结果写入时任务已不属于本实例：{}", task.getId());
-            } else {
-                resultCounter(status).increment();
+            Boolean persisted = transactionTemplate.execute(tx -> {
+                JudgeSubmission update = FlexUpdates.entity(JudgeSubmission.class, changes -> changes
+                    .set(JudgeSubmission::getStatus, status.name(), true)
+                    .set(JudgeSubmission::getTimeUsedMs, timeMs, true)
+                    .set(JudgeSubmission::getMemoryUsedKb, memoryKb, true)
+                    .set(JudgeSubmission::getErrorMessage, truncate(message), true)
+                    .set(JudgeSubmission::getLeaseOwner, null, true)
+                    .set(JudgeSubmission::getLeaseUntil, null, true)
+                    .set(JudgeSubmission::getNextAttemptAt, null, true)
+                    .set(JudgeSubmission::getFinishedAt, finishedAt, true));
+                int rows = submissionMapper.updateByQuery(update, true, QueryWrapper.create()
+                    .eq(JudgeSubmission::getId, task.getId())
+                    .eq(JudgeSubmission::getStatus, JudgeStatus.JUDGING.name())
+                    .eq(JudgeSubmission::getLeaseOwner, instanceId));
+                if (rows == 0) {
+                    return false;
+                }
+                // Keep the legacy display columns populated for older API consumers. AI diagnosis
+                // itself is represented only by ai_diagnosis_task and never reads these columns.
                 recordDiagnosis(task.getId(), status, failedCaseNo);
-                admissionService.markFinished(task);
-                dashboardCache.invalidateUserAfterCommit(task.getUserId());
-                publishCompletion(task, status, timeMs, memoryKb, message, finishedAt);
+                // 与判题结果同一事务：提交事务回滚时不会留下虚假的学情变更标记。
+                recommendationChangeMarker.markChanged(task.getUserId());
+                return true;
+            });
+            if (!Boolean.TRUE.equals(persisted)) {
+                log.warn("Judge result ignored because task lease changed: {}", task.getId());
+                return;
             }
+            resultCounter(status).increment();
+            admissionService.markFinished(task);
+            dashboardCache.invalidateUserAfterCommit(task.getUserId());
+            publishCompletion(task, status, timeMs, memoryKb, message, finishedAt);
         } catch (Exception e) {
-            // 保留 JUDGING，停止续租后由过期租约机制重新领取。
-            log.error("更新判题结果失败：{}", task.getId(), e);
+            // The transaction rolled back both the result and task. Lease recovery will retry judging.
+            log.error("Unable to persist judge result: {}", task.getId(), e);
         }
     }
 

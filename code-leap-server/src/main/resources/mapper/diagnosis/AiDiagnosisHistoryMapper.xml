@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.codeleap.diagnosis.AiDiagnosisHistoryMapper">
+    <resultMap id="row" type="com.codeleap.diagnosis.AiDiagnosisHistoryRow">
+        <result column="submission_id" property="submissionId"/>
+        <result column="problem_id" property="problemId"/>
+        <result column="problem_title" property="problemTitle"/>
+        <result column="judge_status" property="judgeStatus"/>
+        <result column="create_time" property="createTime"/>
+        <result column="task_status" property="taskStatus"/>
+        <result column="result_json" property="resultJson"/>
+        <result column="attempt_count" property="attemptCount"/>
+        <result column="max_attempts" property="maxAttempts"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="next_retry_at" property="nextRetryAt"/>
+    </resultMap>
+
+    <sql id="filters">
+        WHERE js.user_id = #{userId}
+          AND js.status IN ('WA', 'TLE', 'MLE', 'OLE', 'RE', 'CE')
+        <if test="startTime != null">AND js.create_time &gt;= #{startTime}</if>
+        <if test="endTime != null">AND js.create_time &lt;= #{endTime}</if>
+        <if test="pattern != null">
+            AND (LOWER(COALESCE(pv.title, p.title, '')) LIKE #{pattern} ESCAPE '!'
+                 OR LOWER(js.status) LIKE #{pattern} ESCAPE '!'
+                 OR LOWER(COALESCE(t.status, 'NONE')) LIKE #{pattern} ESCAPE '!')
+        </if>
+    </sql>
+
+    <sql id="selectBody">
+        SELECT js.id AS submission_id, js.problem_id, COALESCE(pv.title, p.title) AS problem_title,
+               js.status AS judge_status, js.create_time, t.status AS task_status,
+               COALESCE(r.result_json, t.result_json) AS result_json,
+               t.attempt_count, t.max_attempts, t.error_message, t.next_retry_at
+          FROM judge_submission js
+          LEFT JOIN ai_diagnosis_task t ON t.submission_id = js.id
+          LEFT JOIN ai_diagnosis_result r ON r.submission_id = js.id
+          LEFT JOIN problem_version pv ON pv.id = js.problem_version_id
+          LEFT JOIN problem p ON p.id = js.problem_id
+          <include refid="filters"/>
+    </sql>
+
+    <select id="selectPage" resultMap="row">
+        <include refid="selectBody"/>
+         ORDER BY js.create_time DESC, js.id DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM judge_submission js
+          LEFT JOIN ai_diagnosis_task t ON t.submission_id = js.id
+          LEFT JOIN problem_version pv ON pv.id = js.problem_version_id
+          LEFT JOIN problem p ON p.id = js.problem_id
+          <include refid="filters"/>
+    </select>
+</mapper>

@@ -233,11 +233,15 @@
             <div v-if="historyLoading" class="history-loading" aria-label="正在加载提交记录">
               <span v-for="item in 4" :key="item" />
             </div>
+            <div v-else-if="historyLoadError && !historyRows.length" class="history-empty history-load-error">
+              <span>{{ historyLoadError }}</span>
+              <button type="button" @click="retryAllSubmissions">重新加载</button>
+            </div>
             <div v-else-if="historyRows.length" class="history-list">
               <router-link
                 v-for="item in historyRows"
                 :key="item.id"
-                :to="`/submissions/${item.id}`"
+                :to="submissionDetailRoute(item.problemId, item.id)"
                 class="history-row"
               >
                 <span class="status-mark" :class="statusTone(item.status)" :title="item.status">{{ statusLabel(item.status) }}</span>
@@ -250,17 +254,20 @@
               还没有提交记录，<router-link to="/">去做第一道题</router-link>。
             </div>
 
-            <footer v-if="historyTab === 'all' && allTotal > allPageSize" class="history-pager">
-              <span>共 {{ allTotal }} 条提交</span>
-              <el-pagination
-                :current-page="allPage"
-                :page-size="allPageSize"
-                :total="allTotal"
-                layout="prev, pager, next"
-                small
-                @current-change="changeHistoryPage"
-              />
+            <footer v-if="historyTab === 'all' && allLoaded" class="history-infinite-footer">
+              <span v-if="allLoading">正在加载更多提交…</span>
+              <button v-else-if="historyLoadError" type="button" @click="retryAllSubmissions">
+                {{ historyLoadError }}，点击重试
+              </button>
+              <span v-else-if="allHasMore">已显示 {{ allSubmissions.length }} / {{ allTotal }} 条，继续向下滚动加载</span>
+              <span v-else>已加载全部 {{ allTotal }} 条提交</span>
             </footer>
+            <div
+              v-if="historyTab === 'all' && allLoaded && allHasMore && !allLoading && !historyLoadError"
+              ref="historySentinel"
+              class="history-sentinel"
+              aria-hidden="true"
+            />
           </div>
         </section>
       </main>
@@ -484,7 +491,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ActivityHeatmap from '../../components/ActivityHeatmap.vue'
 import UserNavigationRail from '../../components/UserNavigationRail.vue'
@@ -495,6 +502,7 @@ import { changeEmail, changePassword, removeAvatar, updateProfile, uploadAvatar,
 import { useUserStore } from '../../stores/user'
 import { adminPortalUrl } from '../../utils/portal'
 import { languageLabel } from '../../utils/problem'
+import { submissionDetailRoute } from '../../utils/judge'
 import { useEmailCode } from '../../composables/useEmailCode'
 
 const store = useUserStore()
@@ -515,11 +523,16 @@ const historyTab = ref('recent')
 const recentLoading = ref(true)
 const allLoading = ref(false)
 const allLoaded = ref(false)
+const historyLoadError = ref('')
 const allTotal = ref(0)
-const allPage = ref(1)
+const allPage = ref(0)
 const allPageSize = 10
+const historySentinel = ref(null)
 const historyRows = computed(() => historyTab.value === 'all' ? allSubmissions.value : recentSubmissions.value)
-const historyLoading = computed(() => historyTab.value === 'all' ? allLoading.value : recentLoading.value)
+const historyLoading = computed(() => historyTab.value === 'all'
+  ? allLoading.value && !allLoaded.value
+  : recentLoading.value)
+const allHasMore = computed(() => allLoaded.value && allSubmissions.value.length < allTotal.value)
 
 const visibleLanguages = computed(() => {
   const languages = problemProgress.value?.languages || []
@@ -876,19 +889,35 @@ function signedMetric(value) {
 let historyRequestId = 0
 
 async function loadAllSubmissions(targetPage = 1) {
+  if (allLoading.value || (targetPage > 1 && !allHasMore.value)) return
   const requestId = ++historyRequestId
   allLoading.value = true
+  historyLoadError.value = ''
   try {
     const page = await getJudgeHistory({ pageNum: targetPage, pageSize: allPageSize })
     if (requestId !== historyRequestId) return
-    allSubmissions.value = page?.records || []
-    allTotal.value = page?.total || 0
+    const records = Array.isArray(page?.records) ? page.records : []
+    if (targetPage === 1) {
+      allSubmissions.value = records
+    } else {
+      const knownIds = new Set(allSubmissions.value.map((item) => item.id))
+      allSubmissions.value = [
+        ...allSubmissions.value,
+        ...records.filter((item) => !knownIds.has(item.id)),
+      ]
+    }
+    allTotal.value = Math.max(Number(page?.total || 0), allSubmissions.value.length)
     allPage.value = targetPage
     allLoaded.value = true
   } catch {
     if (requestId !== historyRequestId) return
-    allSubmissions.value = []
-    allTotal.value = 0
+    historyLoadError.value = '提交记录加载失败'
+    if (targetPage === 1) {
+      allSubmissions.value = []
+      allTotal.value = 0
+      allPage.value = 0
+      allLoaded.value = false
+    }
   } finally {
     if (requestId === historyRequestId) allLoading.value = false
   }
@@ -896,12 +925,33 @@ async function loadAllSubmissions(targetPage = 1) {
 
 function selectHistoryTab(tab) {
   historyTab.value = tab
-  if (tab === 'all' && !allLoaded.value && !allLoading.value) loadAllSubmissions(1)
+  if (tab === 'all' && !allLoaded.value && !allLoading.value && !historyLoadError.value) {
+    loadAllSubmissions(1)
+  }
 }
 
-function changeHistoryPage(targetPage) {
-  loadAllSubmissions(targetPage)
+function loadMoreSubmissions() {
+  if (!allHasMore.value || allLoading.value || historyLoadError.value) return
+  loadAllSubmissions(allPage.value + 1)
 }
+
+function retryAllSubmissions() {
+  if (allLoading.value) return
+  if (allLoaded.value) loadAllSubmissions(allPage.value + 1)
+  else loadAllSubmissions(1)
+}
+
+let historySentinelObserver = null
+
+watch(historySentinel, (element, previousElement) => {
+  if (previousElement) historySentinelObserver?.unobserve(previousElement)
+  if (!element || typeof IntersectionObserver === 'undefined') return
+  historySentinelObserver?.disconnect()
+  historySentinelObserver = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) loadMoreSubmissions()
+  }, { rootMargin: '120px 0px' })
+  historySentinelObserver.observe(element)
+})
 
 async function save() {
   if (!(await formRef.value.validate().catch(() => false))) return
@@ -974,6 +1024,10 @@ onMounted(() => {
   loadRecentSubmissions()
   loadProblemProgress()
   loadSolutionStats()
+})
+
+onBeforeUnmount(() => {
+  historySentinelObserver?.disconnect()
 })
 </script>
 
@@ -1752,26 +1806,7 @@ onMounted(() => {
 }
 
 .history-list {
-  max-height: clamp(360px, 48vh, 480px);
   padding: 8px 12px 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: #d7dbe0 transparent;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-}
-
-.history-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.history-list::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: #d7dbe0;
-}
-
-.history-list::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 .history-row {
@@ -1832,20 +1867,36 @@ onMounted(() => {
   color: var(--cl-action);
 }
 
-.history-pager {
+.history-infinite-footer {
   display: flex;
-  min-height: 54px;
-  padding: 8px 18px;
+  min-height: 52px;
+  padding: 10px 18px;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: center;
   border-top: 1px solid #edf0f3;
-}
-
-.history-pager > span {
   color: #999;
   font-size: 11px;
-  white-space: nowrap;
+  text-align: center;
+}
+
+.history-infinite-footer button,
+.history-load-error button {
+  padding: 0;
+  border: 0;
+  color: var(--cl-action);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.history-load-error {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.history-sentinel {
+  height: 1px;
 }
 
 .history-loading {

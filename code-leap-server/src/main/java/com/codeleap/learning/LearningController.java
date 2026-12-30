@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.codeleap.common.ApiResponse;
 import com.codeleap.common.PageResult;
+import com.codeleap.diagnosis.AiDiagnosisHistoryService;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
@@ -18,9 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class LearningController {
 
     private final LearningService learningService;
+    private final AiDiagnosisHistoryService diagnosisHistoryService;
 
-    public LearningController(LearningService learningService) {
+    public LearningController(LearningService learningService,
+                              AiDiagnosisHistoryService diagnosisHistoryService) {
         this.learningService = learningService;
+        this.diagnosisHistoryService = diagnosisHistoryService;
     }
 
     @GetMapping("/dashboard")
@@ -29,14 +33,14 @@ public class LearningController {
     }
 
     @GetMapping("/diagnoses")
-    public ApiResponse<PageResult<LearningModels.RecentDiagnosisVO>> diagnoses(
+    public ApiResponse<PageResult<AiDiagnosisHistoryService.HistoryVO>> diagnoses(
         Authentication auth,
         @RequestParam(defaultValue = "1") int pageNum,
         @RequestParam(defaultValue = "10") int pageSize,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime,
         @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(learningService.diagnosisPage((Long) auth.getPrincipal(), pageNum, pageSize,
+        return ApiResponse.ok(diagnosisHistoryService.page((Long) auth.getPrincipal(), pageNum, pageSize,
             startTime, endTime, keyword));
     }
 

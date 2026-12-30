@@ -63,11 +63,25 @@
                 <el-tag :type="judgeStatusOf(item.submissionStatus).type">{{ judgeStatusOf(item.submissionStatus).label }}</el-tag>
               </div>
               <div class="diagnosis-copy">
-                <el-tag effect="plain">{{ item.diagnosis.title }}</el-tag>
-                <p><strong>{{ item.diagnosis.summary }}</strong></p>
-                <p>{{ item.diagnosis.suggestion }}</p>
+                <template v-if="item.diagnosisStatus === 'COMPLETED' && item.diagnosis">
+                  <el-tag type="success" effect="plain">诊断已完成</el-tag>
+                  <p><strong>{{ item.diagnosis.summary }}</strong></p>
+                  <p>{{ item.diagnosis.analysis || item.diagnosis.likelyCause }}</p>
+                </template>
+                <template v-else-if="['QUEUED', 'PROCESSING', 'RETRY_WAIT'].includes(item.diagnosisStatus)">
+                  <el-tag effect="plain">{{ item.diagnosisStatus === 'RETRY_WAIT' ? '等待重试' : '诊断处理中' }}</el-tag>
+                  <p>{{ item.diagnosisStatus === 'RETRY_WAIT' ? '本次分析遇到临时问题，系统将自动重试。' : 'AI 正在分析题目和代码。' }}</p>
+                </template>
+                <template v-else-if="item.diagnosisStatus === 'FAILED'">
+                  <el-tag type="warning" effect="plain">诊断失败</el-tag>
+                  <p>{{ item.message || '诊断暂时不可用' }}</p>
+                </template>
+                <template v-else>
+                  <el-tag effect="plain">未生成诊断</el-tag>
+                  <p>这条历史提交没有 AI 诊断记录。</p>
+                </template>
               </div>
-              <router-link :to="'/submissions/' + item.submissionId" class="detail-link">查看提交详情</router-link>
+              <router-link :to="submissionDetailRoute(item.problemId, item.submissionId)" class="detail-link">查看提交与诊断详情</router-link>
             </article>
           </div>
         </div>
@@ -101,7 +115,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { getLearningDashboard, listLearningDiagnoses } from '../../api/learning'
-import { judgeStatusOf } from '../../utils/judge'
+import { judgeStatusOf, submissionDetailRoute } from '../../utils/judge'
 import { difficultyOf } from '../../utils/problem'
 import { useScrollPreserver } from '../../utils/scroll'
 

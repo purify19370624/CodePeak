@@ -18,8 +18,6 @@ export const removeAvatar = () => http.delete('/api/user/avatar')
 export const changePassword = (data) => http.put('/api/user/password', data)
 
 export const listUsers = (params) => http.get('/api/admin/users', { params })
-export const listRoles = () => http.get('/api/admin/roles')
 export const setUserStatus = (id, status) =>
   http.put(`/api/admin/users/${id}/status`, null, { params: { status } })
-export const assignRoles = (id, roleCodes) => http.put(`/api/admin/users/${id}/roles`, { roleCodes })
 export const deleteUser = (id) => http.delete(`/api/admin/users/${id}`)

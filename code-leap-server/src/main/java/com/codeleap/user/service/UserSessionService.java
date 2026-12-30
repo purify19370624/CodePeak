@@ -37,7 +37,7 @@ public class UserSessionService {
     private final Duration refreshExpire;
 
     public UserSessionService(UserSessionMapper sessionMapper, AuthCacheService authCache,
-                              @Value("${auth.refresh.expire:30d}") Duration refreshExpire) {
+                              @Value("${auth.refresh.expire:24h}") Duration refreshExpire) {
         this.sessionMapper = sessionMapper;
         this.authCache = authCache;
         this.refreshExpire = refreshExpire;

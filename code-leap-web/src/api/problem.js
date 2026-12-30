@@ -45,11 +45,6 @@ export const listProblemTestCases = (problemId) => cachedRequest(
 export const createProblem = (data) => http.post('/api/admin/problems', data)
 export const downloadProblemImportTemplate = () =>
   http.get('/api/admin/problems/import-template', { responseType: 'blob', timeout: 30000 })
-export const importProblemsExcel = (file) => {
-  const formData = new FormData()
-  formData.append('file', file)
-  return http.post('/api/admin/problems/import', formData, { timeout: 120000, silent: true })
-}
 export const createProblemImportJob = (file, idempotencyKey) => {
   const formData = new FormData()
   formData.append('file', file)
@@ -59,8 +54,6 @@ export const createProblemImportJob = (file, idempotencyKey) => {
     silent: true,
   })
 }
-export const batchPublishProblems = (problemIds) =>
-  http.post('/api/admin/problems/batch-publish', { problemIds }, { timeout: 600000, silent: true })
 export const createProblemPublishJob = (problemIds, idempotencyKey) =>
   http.post('/api/admin/problem-publish-jobs', { problemIds }, {
     headers: { 'Idempotency-Key': idempotencyKey },

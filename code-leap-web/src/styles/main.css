@@ -240,20 +240,6 @@ a {
   font-weight: 600;
 }
 
-.page-shell {
-  width: min(1440px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 34px 0 56px;
-}
-
-.page-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 24px;
-}
-
 .page-title {
   margin: 0;
   color: var(--cl-text);
@@ -315,7 +301,7 @@ html[data-theme='dark'] .app-main,
 html[data-theme='dark'] .standard-content,
 html[data-theme='dark'] :where(
   .problem-page, .profile-page, .analytics-page, .recommendation-page,
-  .learning-page, .history-page, .result, .admin-dashboard, .problem-workspace
+  .learning-page, .result, .admin-dashboard, .problem-workspace
 ) {
   color: var(--cl-text);
   background-color: var(--cl-bg) !important;
@@ -338,9 +324,9 @@ html[data-theme='dark'] :where(
 }
 
 html[data-theme='dark'] :where(
-  .topbar, .standard-content, .el-card, .empty-panel, .daily-card, .rail-card,
-  .activity-card, .problem-progress-card, .recent-panel, .history-panel,
-  .profile-editor-card, .answer-module, .official-reference-card, .solution-card,
+  .topbar, .standard-content, .el-card, .empty-panel, .daily-card,
+  .activity-card, .problem-progress-card, .recent-panel,
+  .profile-editor-card, .official-reference-card, .solution-card,
   .official-solution-row, .solution-row, .result .block, .admin-metrics,
   .admin-sections article, .solution-center
 ) {
@@ -405,7 +391,7 @@ html[data-theme='dark'] :where(.mobile-panel, .mobile-group, .mobile-nav a:hover
   background: var(--cl-surface);
 }
 
-html[data-theme='dark'] :where(.standard-content, .page-shell) {
+html[data-theme='dark'] .standard-content {
   background: transparent;
 }
 
@@ -452,7 +438,7 @@ html[data-theme='dark'] :where(
 }
 
 html[data-theme='dark'] :where(
-  .search-box, .action-user, .type-select .el-select__wrapper,
+  .search-box, .action-user,
   .difficulty-select .el-select__wrapper, .tag-select .el-select__wrapper,
   .daily-meta > span, .folder-picker button:hover, .mini-calendar
 ) {
@@ -474,17 +460,13 @@ html[data-theme='dark'] :where(.search-action, .daily-start) {
   background: #263443;
 }
 
-html[data-theme='dark'] :where(.list-head, .list-summary, .daily-meta) {
+html[data-theme='dark'] :where(.list-head, .daily-meta) {
   color: #8f9ba8 !important;
 }
 
 html[data-theme='dark'] .problem-row {
   color: #b8c3cf;
   background: #0f151d !important;
-}
-
-html[data-theme='dark'] .list-summary {
-  border-top-color: var(--cl-border) !important;
 }
 
 html[data-theme='dark'] .problem-row:hover,
@@ -497,12 +479,7 @@ html[data-theme='dark'] .problem-row .row-number {
   color: #9aa7b5 !important;
 }
 
-html[data-theme='dark'] .problem-row .row-type {
-  color: #7e8b99 !important;
-}
-
-html[data-theme='dark'] .problem-row .row-tags span,
-html[data-theme='dark'] .environment-chip {
+html[data-theme='dark'] .problem-row .row-tags span {
   color: #b9c7d6 !important;
   background: #263544 !important;
 }
@@ -533,7 +510,7 @@ html[data-theme='dark'] .loading-list :where(.dot, .number, .title, .tag, .short
   background: #26323f !important;
 }
 
-html[data-theme='dark'] :where(.daily-card > header, .rail-card a:hover, .mini-calendar .weekday) {
+html[data-theme='dark'] :where(.daily-card > header, .mini-calendar .weekday) {
   border-color: var(--cl-border);
   background: transparent;
   color: var(--cl-text-muted);
@@ -548,14 +525,14 @@ html[data-theme='dark'] .mini-calendar .weekday {
 }
 
 html[data-theme='dark'] :where(
-  .rail-card h2, .rail-card a span, .daily-body h2, .daily-card header strong,
-  .list-state strong, .state-panel strong, .section-head h2
+  .daily-body h2, .daily-card header strong,
+  .list-state strong, .section-head h2
 ) {
   color: var(--cl-text) !important;
 }
 
 html[data-theme='dark'] :where(
-  .rail-card a b, .daily-card header div span, .list-state p, .state-panel p,
+  .daily-card header div span, .list-state p,
   .daily-placeholder, .folder-picker > strong
 ) {
   color: var(--cl-text-secondary) !important;
@@ -565,7 +542,7 @@ html[data-theme='dark'] :where(
 html[data-theme='dark'] :where(
   .profile-note, .profile-links a, .achievement-list small,
   .identity-copy span, .identity-meta, .recent-tabs button, .history-language,
-  .history-row time, .month-row span, .activity-summary p, .activity-summary b,
+  .history-row time, .activity-summary p, .activity-summary b,
   .history-empty, .hero-subtitle, .section-heading > span
 ) {
   color: var(--cl-text-secondary) !important;
@@ -595,7 +572,7 @@ html[data-theme='dark'] :where(.period-control, .difficulty-progress > div) {
 html[data-theme='dark'] .difficulty-progress span { color: var(--cl-text); }
 
 html[data-theme='dark'] :where(
-  .recent-head, .history-pager, .history-row, .profile-editor-row + .profile-editor-row
+  .recent-head, .history-row, .profile-editor-row + .profile-editor-row
 ) {
   border-color: var(--cl-border);
 }
@@ -657,7 +634,7 @@ html[data-theme='dark'] .problem-workspace .rich-text {
   font-weight: 400;
 }
 
-html[data-theme='dark'] .problem-workspace :where(.detail-pane-heading p, .problem-meta, .problem-meta span, .testcase-size) {
+html[data-theme='dark'] .problem-workspace :where(.detail-pane-heading p, .problem-meta, .problem-meta span) {
   color: #b9c3ce !important;
 }
 
@@ -733,7 +710,7 @@ html[data-theme='dark'] :where(.article-content, .row-excerpt, .submission-histo
   color: var(--cl-text-secondary);
 }
 
-html[data-theme='dark'] :where(.solution-search, .solution-filters button, .solution-compose-banner, .solution-skeleton, .solution-empty, .official-reference-card, .difficulty-progress > div) {
+html[data-theme='dark'] :where(.solution-search, .solution-filters button, .solution-compose-banner, .solution-empty, .official-reference-card, .difficulty-progress > div) {
   border-color: var(--cl-border);
   color: var(--cl-text-secondary);
   background: var(--cl-surface-subtle) !important;
@@ -795,7 +772,7 @@ html[data-theme='dark'] :where(.cm-tooltip, .cm-panels) {
 
 /* 判题、诊断、管理与其余页面 */
 html[data-theme='dark'] :where(
-  .panel-head, .activity-head, .coach-head, .result-head, .cases-heading,
+  .panel-head, .activity-head, .result-head, .cases-heading,
   .section > .el-card__header, .el-card__header, .admin-sections
 ) {
   border-color: var(--cl-border);
@@ -803,7 +780,7 @@ html[data-theme='dark'] :where(
 }
 
 html[data-theme='dark'] :where(
-  .history-panel, .inline-result, .verdict-strip, .cases-table,
+  .inline-result, .verdict-strip, .cases-table,
   .diagnosis-row, .next-grid a, .summary-grid .el-card, .admin-metrics > div
 ) {
   border-color: var(--cl-border);
@@ -811,8 +788,8 @@ html[data-theme='dark'] :where(
 }
 
 html[data-theme='dark'] :where(
-  .language-badge, .case-row.case-header, .next-grid, .diagnosis-row,
-  .filters, .quick-ranges, .coach .next-action, .coach .waiting,
+  .case-row.case-header, .next-grid, .diagnosis-row,
+  .filters, .quick-ranges,
   .inline-result .code-details pre
 ) {
   border-color: var(--cl-border);
@@ -820,8 +797,8 @@ html[data-theme='dark'] :where(
 }
 
 html[data-theme='dark'] :where(
-  .page-description, .history-panel .panel-head span, .time, .metric,
-  .coach p, .coach .subtitle, .result small, .diagnosis-copy p,
+  .page-description, .time, .metric,
+  .result small, .diagnosis-copy p,
   .summary-grid span, .admin-metrics span, .admin-sections p
 ) {
   color: var(--cl-text-secondary);
@@ -830,19 +807,6 @@ html[data-theme='dark'] :where(
 html[data-theme='dark'] :where(.cl-skeleton, .summary-skeleton span) {
   background: linear-gradient(90deg, #202a35 25%, #293542 50%, #202a35 75%);
   background-size: 200% 100%;
-}
-
-@media (max-width: 760px) {
-  .page-shell {
-    width: min(100% - 28px, 1440px);
-    padding: 24px 0 40px;
-  }
-
-  .page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    margin-bottom: 18px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

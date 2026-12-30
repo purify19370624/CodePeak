@@ -8,7 +8,7 @@ import com.mybatisflex.annotation.Table;
 
 import lombok.Data;
 
-/** 单个测试点的结果；不保存隐藏输入和期望输出。 */
+/** 单个测试点的结果；答案错误时保存用于展示的实际输出和预期输出。 */
 @Data
 @Table("judge_case_result")
 public class JudgeCaseResult {
@@ -21,5 +21,8 @@ public class JudgeCaseResult {
     private Integer timeUsedMs;
     private Integer memoryUsedKb;
     private String message;
+    private String caseInput;
+    private String actualOutput;
+    private String expectedOutput;
     private LocalDateTime createTime;
 }

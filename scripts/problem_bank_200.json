@@ -1,0 +1,2706 @@
+[
+ {
+  "problem_no": 101,
+  "family": "scalar",
+  "mode": 0,
+  "title": "两整数之和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定两个整数 a 和 b，输出 a+b。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 102,
+  "family": "scalar",
+  "mode": 1,
+  "title": "两整数之差",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定两个整数 a 和 b，输出 a-b。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 103,
+  "family": "scalar",
+  "mode": 2,
+  "title": "两整数之积",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定两个整数 a 和 b，输出 a×b。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 104,
+  "family": "scalar",
+  "mode": 3,
+  "title": "两整数较大值",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定两个整数 a 和 b，输出其中较大的数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 105,
+  "family": "scalar",
+  "mode": 4,
+  "title": "两整数较小值",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定两个整数 a 和 b，输出其中较小的数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 106,
+  "family": "scalar",
+  "mode": 5,
+  "title": "两整数距离",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出整数 a 与 b 在数轴上的距离 |a-b|。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 107,
+  "family": "scalar",
+  "mode": 6,
+  "title": "两整数最大公约数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求两个整数的最大公约数，结果取正数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 108,
+  "family": "scalar",
+  "mode": 7,
+  "title": "两整数最小公倍数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求两个非零整数的最小公倍数，结果取正数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 109,
+  "family": "scalar",
+  "mode": 8,
+  "title": "闭区间整数和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定 a≤b，求闭区间 [a,b] 中所有整数的和。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 110,
+  "family": "scalar",
+  "mode": 9,
+  "title": "闭区间偶数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计闭区间 [a,b] 中偶数的个数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 111,
+  "family": "scalar",
+  "mode": 10,
+  "title": "闭区间偶数和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求闭区间 [a,b] 中所有偶数的和。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 112,
+  "family": "scalar",
+  "mode": 11,
+  "title": "闭区间奇数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计闭区间 [a,b] 中奇数的个数。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 113,
+  "family": "scalar",
+  "mode": 12,
+  "title": "闭区间奇数和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求闭区间 [a,b] 中所有奇数的和。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 114,
+  "family": "scalar",
+  "mode": 13,
+  "title": "闭区间平方和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "计算闭区间 [a,b] 中每个整数的平方和。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 115,
+  "family": "scalar",
+  "mode": 14,
+  "title": "两整数绝对值之和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "计算 |a|+|b|。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 116,
+  "family": "scalar",
+  "mode": 15,
+  "title": "两整数和再平方",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "先计算 a+b，再输出它的平方。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 117,
+  "family": "scalar",
+  "mode": 16,
+  "title": "两整数平方和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 a²+b²。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 118,
+  "family": "scalar",
+  "mode": 17,
+  "title": "首数加末数两倍",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 a+2b。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 119,
+  "family": "scalar",
+  "mode": 18,
+  "title": "首数两倍加末数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 2a+b。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 120,
+  "family": "scalar",
+  "mode": 19,
+  "title": "两整数平均值下取整",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 (a+b) 除以 2 向下取整的结果。",
+  "input_desc": "一行两个整数 a、b，值域为 [-10^4,10^4]。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 121,
+  "family": "digits",
+  "mode": 0,
+  "title": "十进制数位和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求十进制非负整数 n 的各位数字之和。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 122,
+  "family": "digits",
+  "mode": 1,
+  "title": "十进制数位积",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求 n 的各位数字之积。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 123,
+  "family": "digits",
+  "mode": 2,
+  "title": "十进制位数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求 n 的十进制位数。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 124,
+  "family": "digits",
+  "mode": 5,
+  "title": "最小数位",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求 n 的最小数字。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 125,
+  "family": "digits",
+  "mode": 6,
+  "title": "偶数数位个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计 n 中偶数数字的个数，0 也属于偶数。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 126,
+  "family": "digits",
+  "mode": 7,
+  "title": "奇数数位个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计 n 中奇数数字的个数。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 127,
+  "family": "digits",
+  "mode": 8,
+  "title": "零数位个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计 n 中数字 0 的个数。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 128,
+  "family": "digits",
+  "mode": 9,
+  "title": "最高位数字",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 n 的最高位数字。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 129,
+  "family": "digits",
+  "mode": 10,
+  "title": "个位数字",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 n 的个位数字。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 130,
+  "family": "digits",
+  "mode": 11,
+  "title": "整数数字回文",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "判断 n 的十进制表示是否为回文，是输出 1，否则输出 0。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 131,
+  "family": "digits",
+  "mode": 12,
+  "title": "数位平方和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "求 n 各位数字的平方和。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 132,
+  "family": "digits",
+  "mode": 13,
+  "title": "交错数位和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "从个位起依次加减，计算交错数位和。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 133,
+  "family": "digits",
+  "mode": 14,
+  "title": "不同数位个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "统计 n 中出现过的不同数字个数。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 134,
+  "family": "digits",
+  "mode": 15,
+  "title": "重复数位判断",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "若 n 中有重复数字输出 1，否则输出 0。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 135,
+  "family": "digits",
+  "mode": 16,
+  "title": "删除零数位",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "删除 n 的所有数字 0 后输出剩余数字；若没有非零数字则输出 0。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 136,
+  "family": "digits",
+  "mode": 17,
+  "title": "循环左移一位",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "将 n 的十进制数字循环左移一位，允许结果去掉前导零。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 137,
+  "family": "digits",
+  "mode": 18,
+  "title": "加上数位和",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "输出 n 加上它的数位和。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 138,
+  "family": "digits",
+  "mode": 19,
+  "title": "数位和奇偶性",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "若 n 的数位和为偶数输出 1，否则输出 0。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出一个整数，表示计算结果。"
+ },
+ {
+  "problem_no": 139,
+  "family": "array_stats",
+  "mode": 0,
+  "title": "数组元素总和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "给定长度 n 的整数数组，求全部元素之和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 140,
+  "family": "array_stats",
+  "mode": 1,
+  "title": "数组元素连乘积",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求数组所有元素乘积对 1000000007 取模的结果。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 141,
+  "family": "array_stats",
+  "mode": 2,
+  "title": "数组最大值",
+  "difficulty": 1,
+  "tags": [
+   "数组",
+   "数学"
+  ],
+  "description": "输出数组中的最大值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 142,
+  "family": "array_stats",
+  "mode": 3,
+  "title": "数组最小值",
+  "difficulty": 1,
+  "tags": [
+   "数组",
+   "数学"
+  ],
+  "description": "输出数组中的最小值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 143,
+  "family": "array_stats",
+  "mode": 4,
+  "title": "数组极差",
+  "difficulty": 1,
+  "tags": [
+   "数组",
+   "数学"
+  ],
+  "description": "输出最大值与最小值之差。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 144,
+  "family": "array_stats",
+  "mode": 5,
+  "title": "偶数元素个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计数组中偶数的个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 145,
+  "family": "array_stats",
+  "mode": 6,
+  "title": "偶数元素之和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求所有偶数的和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 146,
+  "family": "array_stats",
+  "mode": 7,
+  "title": "奇数元素个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计数组中奇数的个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 147,
+  "family": "array_stats",
+  "mode": 8,
+  "title": "奇数元素之和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求所有奇数的和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 148,
+  "family": "array_stats",
+  "mode": 9,
+  "title": "正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计正整数的个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 149,
+  "family": "array_stats",
+  "mode": 10,
+  "title": "正整数之和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求所有正整数之和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 150,
+  "family": "array_stats",
+  "mode": 11,
+  "title": "负整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计负整数的个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 151,
+  "family": "array_stats",
+  "mode": 12,
+  "title": "零元素个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计值为 0 的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 152,
+  "family": "array_stats",
+  "mode": 13,
+  "title": "绝对值之和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求所有元素绝对值之和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 153,
+  "family": "array_stats",
+  "mode": 14,
+  "title": "平方和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "求所有元素平方之和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 154,
+  "family": "array_stats",
+  "mode": 15,
+  "title": "平均值向下取整",
+  "difficulty": 1,
+  "tags": [
+   "数组",
+   "数学"
+  ],
+  "description": "输出平均值的向下取整结果。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 155,
+  "family": "array_stats",
+  "mode": 16,
+  "title": "平均值向上取整",
+  "difficulty": 1,
+  "tags": [
+   "数组",
+   "数学"
+  ],
+  "description": "输出平均值的向上取整结果。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 156,
+  "family": "array_stats",
+  "mode": 17,
+  "title": "三的倍数个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计能被 3 整除的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 157,
+  "family": "array_stats",
+  "mode": 18,
+  "title": "五的倍数个数",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计能被 5 整除的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 158,
+  "family": "array_stats",
+  "mode": 19,
+  "title": "奇数下标元素和",
+  "difficulty": 1,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计数组中奇数下标（1 基）元素之和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；1≤n≤20000，|a[i]|≤10^4。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 159,
+  "family": "array_extremes",
+  "mode": 0,
+  "title": "第二大不同元素",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出数组中严格第二大的不同元素；题目保证至少有两个不同值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 160,
+  "family": "array_extremes",
+  "mode": 1,
+  "title": "第二小不同元素",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出严格第二小的不同元素；题目保证至少有两个不同值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 161,
+  "family": "array_extremes",
+  "mode": 3,
+  "title": "最大值末次位置",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出最大值最后一次出现的 1 基下标。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 162,
+  "family": "array_extremes",
+  "mode": 4,
+  "title": "最小值首次位置",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出最小值第一次出现的 1 基下标。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 163,
+  "family": "array_extremes",
+  "mode": 5,
+  "title": "最小值末次位置",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出最小值最后一次出现的 1 基下标。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 164,
+  "family": "array_extremes",
+  "mode": 6,
+  "title": "最长非递减段",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "求最长的非递减连续子数组长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 165,
+  "family": "array_extremes",
+  "mode": 7,
+  "title": "最长严格递增段",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "求最长的严格递增连续段长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 166,
+  "family": "array_extremes",
+  "mode": 8,
+  "title": "最长非递增段",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "求最长的非递增连续段长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 167,
+  "family": "array_extremes",
+  "mode": 9,
+  "title": "最长相等段",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "求最长连续相等元素段长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 168,
+  "family": "array_extremes",
+  "mode": 10,
+  "title": "局部峰值个数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计严格大于左右相邻元素的局部峰值个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 169,
+  "family": "array_extremes",
+  "mode": 11,
+  "title": "局部谷值个数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计严格小于左右相邻元素的局部谷值个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 170,
+  "family": "array_extremes",
+  "mode": 12,
+  "title": "数组中不同元素个数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计数组中不同元素的个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 171,
+  "family": "array_extremes",
+  "mode": 13,
+  "title": "最高出现次数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出任一元素出现的最高频次。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 172,
+  "family": "array_extremes",
+  "mode": 14,
+  "title": "众数（并列取最小）",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出众数；若有多个，输出数值最小者。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 173,
+  "family": "array_extremes",
+  "mode": 15,
+  "title": "大于平均值的元素个数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计严格大于数组平均值的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 174,
+  "family": "array_extremes",
+  "mode": 16,
+  "title": "等于最大值的位置数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计等于最大值的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 175,
+  "family": "array_extremes",
+  "mode": 17,
+  "title": "等于最小值的位置数",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "统计等于最小值的元素个数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 176,
+  "family": "array_extremes",
+  "mode": 18,
+  "title": "最大相邻差",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "输出相邻元素差的绝对值中的最大值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 177,
+  "family": "array_extremes",
+  "mode": 19,
+  "title": "最长相邻异号段",
+  "difficulty": 2,
+  "tags": [
+   "数组"
+  ],
+  "description": "求乘积为负的最长连续段长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤20000，|a[i]|≤10^6。第二小/第二大题保证至少有两个不同值。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 178,
+  "family": "string_ops",
+  "mode": 0,
+  "title": "字符串前 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "输出 s 的前 k 个字符；若 k 大于长度则输出整个 s。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 179,
+  "family": "string_ops",
+  "mode": 1,
+  "title": "字符串后 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "输出 s 的后 k 个字符；若 k 大于长度则输出整个 s。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 180,
+  "family": "string_ops",
+  "mode": 2,
+  "title": "第 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "输出 s 的第 k 个字符（1 基下标）；越界输出 -1。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 181,
+  "family": "string_ops",
+  "mode": 3,
+  "title": "删除第 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "删除 s 的第 k 个字符（1 基下标）；越界时不变。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 182,
+  "family": "string_ops",
+  "mode": 4,
+  "title": "重复字符串 k 次",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "将 s 连续重复 k 次后输出。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤5。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 183,
+  "family": "string_ops",
+  "mode": 5,
+  "title": "字符串循环左移 k 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把 s 循环左移 k 位；k 可大于长度。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 184,
+  "family": "string_ops",
+  "mode": 6,
+  "title": "字符串循环右移 k 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把 s 循环右移 k 位；k 可大于长度。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 185,
+  "family": "string_ops",
+  "mode": 7,
+  "title": "反转前 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "只反转 s 的前 k 个字符，k 越界时按字符串长度处理。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 186,
+  "family": "string_ops",
+  "mode": 8,
+  "title": "反转后 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "只反转 s 的后 k 个字符，k 越界时按字符串长度处理。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 187,
+  "family": "string_ops",
+  "mode": 9,
+  "title": "删除前 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "删除 s 的前 k 个字符，k 大于长度时输出空行的标记 EMPTY。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 188,
+  "family": "string_ops",
+  "mode": 10,
+  "title": "删除后 k 个字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "删除 s 的后 k 个字符，k 大于长度时输出 EMPTY。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 189,
+  "family": "string_ops",
+  "mode": 11,
+  "title": "每 k 个字符分组",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "从开头起每 k 个字符分为一组，各组之间用 | 分隔。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 190,
+  "family": "string_ops",
+  "mode": 12,
+  "title": "把第 k 位替换为井号",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "把 s 的第 k 个字符（1 基）替换为 #，越界时不变。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 191,
+  "family": "string_ops",
+  "mode": 14,
+  "title": "保留位置为 k 倍数的字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "保留 s 中 1 基位置为 k 的倍数的字符。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 192,
+  "family": "string_ops",
+  "mode": 15,
+  "title": "删除位置为 k 的倍数的字符",
+  "difficulty": 1,
+  "tags": [
+   "字符串"
+  ],
+  "description": "删除 s 中 1 基位置为 k 的倍数的字符。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 193,
+  "family": "string_ops",
+  "mode": 16,
+  "title": "截取到第 k 个字母",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "截取到首次出现第 k 个英文字母的位置（含该字符）；不足则输出 EMPTY。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 194,
+  "family": "string_ops",
+  "mode": 17,
+  "title": "从第 k 位开始的反转",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "从第 k 位开始到末尾执行反转，前面保持不变；k 越界时不变。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 195,
+  "family": "string_ops",
+  "mode": 18,
+  "title": "第 k 位之后的部分",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "输出第 k 位之后的全部字符，k 越界时输出 EMPTY。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 196,
+  "family": "string_ops",
+  "mode": 19,
+  "title": "第 k 位之前的部分",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "输出第 k 位之前的全部字符；k≤1 时输出 EMPTY，k 大于长度时输出整个字符串。",
+  "input_desc": "第一行是只含英文字母和数字的非空字符串 s，第二行是整数 k；1≤k≤10000。",
+  "output_desc": "按题意输出处理后的字符串或整数；需要空串时输出 EMPTY。"
+ },
+ {
+  "problem_no": 197,
+  "family": "binary_search",
+  "mode": 0,
+  "title": "二分查找首次出现",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回 target 第一次出现的 0 基下标，不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 198,
+  "family": "binary_search",
+  "mode": 1,
+  "title": "二分查找末次出现",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回 target 最后一次出现的 0 基下标，不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 199,
+  "family": "binary_search",
+  "mode": 2,
+  "title": "目标存在性判断",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "判断 target 是否出现，是输出 1，否则输出 0。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 200,
+  "family": "binary_search",
+  "mode": 3,
+  "title": "目标出现次数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计 target 的出现次数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 201,
+  "family": "binary_search",
+  "mode": 4,
+  "title": "第一个不小于目标的位置",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回第一个值不小于 target 的 0 基下标，不存在输出 n。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 202,
+  "family": "binary_search",
+  "mode": 5,
+  "title": "最后一个不大于目标的位置",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回最后一个值不大于 target 的 0 基下标，不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 203,
+  "family": "binary_search",
+  "mode": 6,
+  "title": "插入目标的位置",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回将 target 插入后数组仍有序的最左位置。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 204,
+  "family": "binary_search",
+  "mode": 7,
+  "title": "严格小于目标的个数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计严格小于 target 的元素个数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 205,
+  "family": "binary_search",
+  "mode": 8,
+  "title": "小于等于目标的个数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计不大于 target 的元素个数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 206,
+  "family": "binary_search",
+  "mode": 9,
+  "title": "大于目标的个数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计严格大于 target 的元素个数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 207,
+  "family": "binary_search",
+  "mode": 10,
+  "title": "大于等于目标的个数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计不小于 target 的元素个数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 208,
+  "family": "binary_search",
+  "mode": 11,
+  "title": "第一个大于目标的元素值",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "输出第一个严格大于 target 的值，不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 209,
+  "family": "binary_search",
+  "mode": 12,
+  "title": "最后一个小于目标的元素值",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "输出最后一个严格小于 target 的值，不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 210,
+  "family": "binary_search",
+  "mode": 13,
+  "title": "目标前驱元素值",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "输出 target 的有序前驱（小于 target 的最大值），不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 211,
+  "family": "binary_search",
+  "mode": 14,
+  "title": "目标后继元素值",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "输出 target 的有序后继（大于 target 的最小值），不存在输出 -1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 212,
+  "family": "binary_search",
+  "mode": 15,
+  "title": "最接近目标的元素",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "输出距离 target 最近的元素；距离相同取较小值。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 213,
+  "family": "binary_search",
+  "mode": 16,
+  "title": "目标秩（小于数+1）",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "若 target 存在，输出其首次出现位置加 1；否则输出 n+1。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 214,
+  "family": "binary_search",
+  "mode": 17,
+  "title": "缺失的中间目标",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "若数组中不存在 target 则输出 target，否则输出第一个严格大于 target 的缺失整数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 215,
+  "family": "binary_search",
+  "mode": 18,
+  "title": "区间内目标计数",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "统计值在闭区间 [target-2,target+2] 内的元素个数。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 216,
+  "family": "binary_search",
+  "mode": 19,
+  "title": "有序数组下界索引",
+  "difficulty": 1,
+  "tags": [
+   "二分查找",
+   "数组"
+  ],
+  "description": "返回满足 a[i]≥target 的最小 0 基下标；若不存在输出 n。",
+  "input_desc": "第一行两个整数 n、target，第二行 n 个按非递减顺序排列的整数；1≤n≤10^5，|a[i]|≤10^9。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 217,
+  "family": "grid_stats",
+  "mode": 0,
+  "title": "矩阵元素总和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "求矩阵全部元素之和。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 218,
+  "family": "grid_stats",
+  "mode": 1,
+  "title": "矩阵最大值",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "求矩阵中的最大值。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 219,
+  "family": "grid_stats",
+  "mode": 2,
+  "title": "矩阵最小值",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "求矩阵中的最小值。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 220,
+  "family": "grid_stats",
+  "mode": 3,
+  "title": "矩阵偶数个数",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "统计矩阵中偶数的个数，负偶数也计入。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 221,
+  "family": "grid_stats",
+  "mode": 4,
+  "title": "矩阵正数个数",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "统计严格大于 0 的元素个数。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 222,
+  "family": "grid_stats",
+  "mode": 8,
+  "title": "矩阵内部元素和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "去除边界后，求内部元素之和；无内部元素时输出 0。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 223,
+  "family": "grid_stats",
+  "mode": 9,
+  "title": "各行最大值之和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "分别求每行最大值，再把这些最大值相加。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 224,
+  "family": "grid_stats",
+  "mode": 10,
+  "title": "各列最小值之和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "分别求每列最小值，再把这些最小值相加。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 225,
+  "family": "grid_stats",
+  "mode": 11,
+  "title": "最大行和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "输出所有行和中最大的一个。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 226,
+  "family": "grid_stats",
+  "mode": 12,
+  "title": "最大列和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "输出所有列和中最大的一个。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 227,
+  "family": "grid_stats",
+  "mode": 13,
+  "title": "正行和的行数",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "统计行元素之和严格大于 0 的行数。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 228,
+  "family": "grid_stats",
+  "mode": 14,
+  "title": "含零列的数量",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "统计至少包含一个 0 的列数。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 229,
+  "family": "grid_stats",
+  "mode": 15,
+  "title": "棋盘奇偶色元素和差",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "对每个元素乘 (-1)^(i+j)，再求全部结果之和；i、j 均从 1 开始。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 230,
+  "family": "grid_stats",
+  "mode": 16,
+  "title": "水平相邻差绝对值之和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "求所有左右相邻元素差的绝对值之和。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 231,
+  "family": "grid_stats",
+  "mode": 17,
+  "title": "竖直相邻差绝对值之和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "求所有上下相邻元素差的绝对值之和。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 232,
+  "family": "grid_stats",
+  "mode": 18,
+  "title": "局部严格峰值个数",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "统计严格大于上下左右四个相邻元素的局部峰值个数；边界不参与。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 233,
+  "family": "grid_stats",
+  "mode": 19,
+  "title": "矩阵中心行列和",
+  "difficulty": 1,
+  "tags": [
+   "矩阵",
+   "数组"
+  ],
+  "description": "若 n、m 均为奇数，求中心行与中心列所有元素之和，中心元素只算一次；否则输出 0。",
+  "input_desc": "第一行两个整数 n、m，之后 n 行每行 m 个整数；1≤n,m≤200，|a[i][j]|≤10^6。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 234,
+  "family": "graph_basic",
+  "mode": 1,
+  "title": "无向图最小度数",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "数组"
+  ],
+  "description": "求无向图中所有顶点的最小度数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 235,
+  "family": "graph_basic",
+  "mode": 2,
+  "title": "无向图度数总和",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "数组"
+  ],
+  "description": "输出所有顶点度数之和。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 236,
+  "family": "graph_basic",
+  "mode": 3,
+  "title": "无向图孤立点个数",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "数组"
+  ],
+  "description": "统计度数为 0 的顶点个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 237,
+  "family": "graph_basic",
+  "mode": 4,
+  "title": "首个最大度顶点",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "数组"
+  ],
+  "description": "输出度数最大的顶点中编号最小的一个。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 238,
+  "family": "graph_basic",
+  "mode": 5,
+  "title": "无向图连通分量数",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "统计无向图的连通分量个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 239,
+  "family": "graph_basic",
+  "mode": 6,
+  "title": "无向图最大连通分量",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "输出最大连通分量包含的顶点数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 240,
+  "family": "graph_basic",
+  "mode": 7,
+  "title": "无向图最小非平凡分量",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "输出至少含一条边的最小连通分量大小。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 241,
+  "family": "graph_basic",
+  "mode": 8,
+  "title": "1 号点可达顶点数",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "统计从 1 号点出发可以到达的顶点数（含 1）。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 242,
+  "family": "graph_basic",
+  "mode": 9,
+  "title": "到达 n 号点的最短边数",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "输出从 1 号点到 n 号点的最短路径边数；不可达输出 -1。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 243,
+  "family": "graph_basic",
+  "mode": 10,
+  "title": "无向图是否为二分图",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "判断图是否为二分图，是输出 1，否则输出 0。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 244,
+  "family": "graph_basic",
+  "mode": 11,
+  "title": "无向图是否含环",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "判断图中是否存在环，存在输出 1，否则输出 0。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 245,
+  "family": "graph_basic",
+  "mode": 12,
+  "title": "无向图三角形个数",
+  "difficulty": 3,
+  "tags": [
+   "图"
+  ],
+  "description": "统计图中由三条边组成的三角形个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 246,
+  "family": "graph_basic",
+  "mode": 13,
+  "title": "无向图叶结点个数",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "统计度数为 1 的顶点个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 247,
+  "family": "graph_basic",
+  "mode": 14,
+  "title": "度数最大的不同取值个数",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "统计不同顶点度数共有多少种取值。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 248,
+  "family": "graph_basic",
+  "mode": 15,
+  "title": "所有边两端编号之和",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "对所有边 (u,v)，求 u+v 的总和。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 249,
+  "family": "graph_basic",
+  "mode": 16,
+  "title": "偶度数顶点个数",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "统计度数为偶数的顶点个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 250,
+  "family": "graph_basic",
+  "mode": 17,
+  "title": "奇数度数顶点个数",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "统计度数为奇数的顶点个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 251,
+  "family": "graph_basic",
+  "mode": 18,
+  "title": "无向图补图的孤立点数",
+  "difficulty": 2,
+  "tags": [
+   "图"
+  ],
+  "description": "在无向补图中，统计度数为 0 的顶点个数。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 252,
+  "family": "graph_basic",
+  "mode": 19,
+  "title": "连通分量大小平方和",
+  "difficulty": 2,
+  "tags": [
+   "图",
+   "搜索"
+  ],
+  "description": "对所有连通分量，求“分量大小的平方”之和。",
+  "input_desc": "第一行两个整数 n、m，之后 m 行每行两个整数 u、v，表示一条无向边；1≤n≤1000，0≤m≤5000，保证没有重边和自环。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 253,
+  "family": "sequence_dp",
+  "mode": 1,
+  "title": "最大连续乘积",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求乘积最大的非空连续子数组乘积。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 254,
+  "family": "sequence_dp",
+  "mode": 2,
+  "title": "最长严格递增子序列",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求最长严格递增子序列长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 255,
+  "family": "sequence_dp",
+  "mode": 3,
+  "title": "最长非递减子序列",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求最长非递减子序列长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 256,
+  "family": "sequence_dp",
+  "mode": 4,
+  "title": "最长严格递减子序列",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求最长严格递减子序列长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 257,
+  "family": "sequence_dp",
+  "mode": 5,
+  "title": "不相邻元素最大和",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "选择至少一个互不相邻的元素，使和最大。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 258,
+  "family": "sequence_dp",
+  "mode": 6,
+  "title": "最大相邻两项和",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求相邻两项之和的最大值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 259,
+  "family": "sequence_dp",
+  "mode": 7,
+  "title": "最小相邻两项差",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "求相邻两项差绝对值的最小值。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 260,
+  "family": "sequence_dp",
+  "mode": 8,
+  "title": "所有局部峰值之和",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "对所有严格大于左右相邻元素的局部峰值求和；边界不计。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 261,
+  "family": "sequence_dp",
+  "mode": 10,
+  "title": "递增下标对个数",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "统计 i<j 且 a[i]<a[j] 的递增下标对数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 262,
+  "family": "sequence_dp",
+  "mode": 11,
+  "title": "下降下标对个数",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "统计 i<j 且 a[i]>a[j] 的下降下标对数。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 263,
+  "family": "sequence_dp",
+  "mode": 13,
+  "title": "首尾相接最大子数组和",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组",
+   "双指针"
+  ],
+  "description": "把数组视为环形，求环形连续非空段的最大和。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 264,
+  "family": "sequence_dp",
+  "mode": 14,
+  "title": "连续子数组最大平均值向下取整",
+  "difficulty": 3,
+  "tags": [
+   "动态规划",
+   "数组",
+   "双指针"
+  ],
+  "description": "求所有连续子数组平均值的最大整数下界。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 265,
+  "family": "sequence_dp",
+  "mode": 15,
+  "title": "不同递增子序列数量",
+  "difficulty": 3,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "统计数组的不同严格递增子序列数量，结果对 1000000007 取模。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 266,
+  "family": "sequence_dp",
+  "mode": 16,
+  "title": "最长连续摆动段",
+  "difficulty": 3,
+  "tags": [
+   "动态规划",
+   "数组",
+   "双指针"
+  ],
+  "description": "求最长连续摆动段长度，相邻差值必须正负交替且非零。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 267,
+  "family": "sequence_dp",
+  "mode": 17,
+  "title": "连续递增长度至少二的数量",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "统计长度至少为 2 且严格递增的连续子数组数量。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 268,
+  "family": "sequence_dp",
+  "mode": 18,
+  "title": "最多删一个元素的最长递增段",
+  "difficulty": 3,
+  "tags": [
+   "动态规划",
+   "数组"
+  ],
+  "description": "最多删除一个元素后，求最长严格递增连续子数组长度。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 269,
+  "family": "sequence_dp",
+  "mode": 19,
+  "title": "股票多次交易最大利润",
+  "difficulty": 2,
+  "tags": [
+   "动态规划",
+   "数组",
+   "双指针"
+  ],
+  "description": "允许多次买卖但最多持有一股，求最大交易利润。",
+  "input_desc": "第一行整数 n，第二行 n 个整数；2≤n≤2000，|a[i]|≤10^5。保证最大乘积在 64 位整数范围内。",
+  "output_desc": "输出一个整数。"
+ },
+ {
+  "problem_no": 270,
+  "family": "base_conversion",
+  "mode": 0,
+  "title": "十进制转 2 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 2 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 271,
+  "family": "base_conversion",
+  "mode": 1,
+  "title": "十进制转 3 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 3 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 272,
+  "family": "base_conversion",
+  "mode": 2,
+  "title": "十进制转 4 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 4 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 273,
+  "family": "base_conversion",
+  "mode": 3,
+  "title": "十进制转 5 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 5 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 274,
+  "family": "base_conversion",
+  "mode": 4,
+  "title": "十进制转 6 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 6 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 275,
+  "family": "base_conversion",
+  "mode": 5,
+  "title": "十进制转 7 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 7 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 276,
+  "family": "base_conversion",
+  "mode": 6,
+  "title": "十进制转 8 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 8 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 277,
+  "family": "base_conversion",
+  "mode": 7,
+  "title": "十进制转 9 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 9 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 278,
+  "family": "base_conversion",
+  "mode": 8,
+  "title": "十进制转 10 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 10 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 279,
+  "family": "base_conversion",
+  "mode": 9,
+  "title": "十进制转 11 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 11 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 280,
+  "family": "base_conversion",
+  "mode": 10,
+  "title": "十进制转 12 进制",
+  "difficulty": 1,
+  "tags": [
+   "数学",
+   "模拟"
+  ],
+  "description": "把一个非负十进制整数 n 转换为 12 进制表示；大于 9 的数位依次使用大写字母 A、B、C、…。",
+  "input_desc": "输入一个非负整数 n，0≤n≤10^12。",
+  "output_desc": "输出对应的进制表示，不保留多余前导零。"
+ },
+ {
+  "problem_no": 281,
+  "family": "caesar_shift",
+  "mode": 0,
+  "title": "字母凯撒位移 1 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 1 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 282,
+  "family": "caesar_shift",
+  "mode": 1,
+  "title": "字母凯撒位移 2 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 2 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 283,
+  "family": "caesar_shift",
+  "mode": 2,
+  "title": "字母凯撒位移 3 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 3 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 284,
+  "family": "caesar_shift",
+  "mode": 3,
+  "title": "字母凯撒位移 4 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 4 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 285,
+  "family": "caesar_shift",
+  "mode": 4,
+  "title": "字母凯撒位移 5 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 5 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 286,
+  "family": "caesar_shift",
+  "mode": 5,
+  "title": "字母凯撒位移 6 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 6 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 287,
+  "family": "caesar_shift",
+  "mode": 6,
+  "title": "字母凯撒位移 7 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 7 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 288,
+  "family": "caesar_shift",
+  "mode": 7,
+  "title": "字母凯撒位移 8 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 8 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 289,
+  "family": "caesar_shift",
+  "mode": 8,
+  "title": "字母凯撒位移 9 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 9 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 290,
+  "family": "caesar_shift",
+  "mode": 9,
+  "title": "字母凯撒位移 10 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 10 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 291,
+  "family": "caesar_shift",
+  "mode": 10,
+  "title": "字母凯撒位移 11 位",
+  "difficulty": 1,
+  "tags": [
+   "字符串",
+   "模拟"
+  ],
+  "description": "把字符串中的每个英文字母向后移动 11 位；大写字母保持大写，小写字母保持小写，越过 Z 或 z 后循环回到 A 或 a，其他字符不变。",
+  "input_desc": "输入一个只含英文字母和数字的非空字符串 s，长度不超过 10000。",
+  "output_desc": "输出加密后的字符串。"
+ },
+ {
+  "problem_no": 292,
+  "family": "union_count",
+  "mode": 0,
+  "title": "能被2或3整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 2 或 3 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 293,
+  "family": "union_count",
+  "mode": 1,
+  "title": "能被2或5整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 2 或 5 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 294,
+  "family": "union_count",
+  "mode": 2,
+  "title": "能被2或7整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 2 或 7 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 295,
+  "family": "union_count",
+  "mode": 3,
+  "title": "能被2或9整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 2 或 9 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 296,
+  "family": "union_count",
+  "mode": 4,
+  "title": "能被3或4整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 3 或 4 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 297,
+  "family": "union_count",
+  "mode": 5,
+  "title": "能被3或5整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 3 或 5 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 298,
+  "family": "union_count",
+  "mode": 6,
+  "title": "能被3或7整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 3 或 7 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 299,
+  "family": "union_count",
+  "mode": 7,
+  "title": "能被3或8整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 3 或 8 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ },
+ {
+  "problem_no": 300,
+  "family": "union_count",
+  "mode": 8,
+  "title": "能被3或10整除的正整数个数",
+  "difficulty": 1,
+  "tags": [
+   "数学"
+  ],
+  "description": "给定正整数 n，统计 1 到 n 中能被 3 或 10 整除的正整数个数；同时被二者整除的数只统计一次。",
+  "input_desc": "输入一个正整数 n，1≤n≤10^9。",
+  "output_desc": "输出满足条件的整数个数。"
+ }
+]

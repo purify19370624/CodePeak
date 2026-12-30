@@ -47,7 +47,7 @@ public class UserController {
 
     public UserController(UserService userService,
                           @Value("${auth.refresh.cookie-secure:false}") boolean cookieSecure,
-                          @Value("${auth.refresh.expire:30d}") Duration refreshExpire) {
+                          @Value("${auth.refresh.expire:24h}") Duration refreshExpire) {
         this.userService = userService;
         this.cookieSecure = cookieSecure;
         this.refreshExpire = refreshExpire;

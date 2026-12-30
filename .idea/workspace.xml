@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="2daae406-59bb-404d-9ff9-b987945e6823" name="Changes" comment="修改密码逻辑优化、判题逻辑优化、前端优化以及上传题目QPS这一块优化">
+      <change afterPath="$PROJECT_DIR$/.github/workflows/ci.yml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/deploy/build.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/config/HealthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/config/HealthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/diagnosis/package-info.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResult.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResult.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResultMapper.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResultMapper.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResultVO.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeCaseResultVO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeController.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeResultHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeResultHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeService.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeSubmissionSummaryVO.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeSubmissionSummaryVO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeTaskService.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/judge/JudgeTaskService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/learning/LearningController.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/learning/LearningController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/problem/package-info.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/user/controller/UserController.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/user/controller/UserController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/user/package-info.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/user/service/UserSessionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/java/com/codeleap/user/service/UserSessionService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/AuthFlowTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/AuthFlowTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/JudgeFlowTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/JudgeFlowTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/LearningFlowTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/LearningFlowTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/judge/JudgeResultCacheServiceTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/judge/JudgeResultCacheServiceTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/judge/JudgeResultHandlerTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/java/com/codeleap/judge/JudgeResultHandlerTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/resources/application-test.yml" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/resources/application-test.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-server/src/test/resources/schema.sql" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-server/src/test/resources/schema.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/answer.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/api/answer.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/common.js" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/judge.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/api/judge.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/learning.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/api/learning.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/problem.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/api/problem.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/api/user.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/api/user.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/components.d.ts" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/components.d.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/components/InlineJudgeResult.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/components/InlineJudgeResult.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/components/LearningCoachPanel.vue" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/layouts/MainLayout.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/layouts/MainLayout.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/router/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/router/index.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/styles/main.css" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/styles/main.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/utils/judge.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/utils/judge.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/utils/problem.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/utils/problem.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/admin/AdminDashboard.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/admin/AdminDashboard.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/analytics/AnalyticsOverview.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/analytics/AnalyticsOverview.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/diagnosis/DiagnosisDetail.vue" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/diagnosis/DiagnosisList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/diagnosis/DiagnosisList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/judge/SubmissionHistory.vue" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/judge/SubmissionResult.vue" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/problem/ProblemDetail.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/problem/ProblemDetail.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/problem/ProblemList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/problem/ProblemList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/recommendation/RecommendationList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/recommendation/RecommendationList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/src/views/user/ProfileView.vue" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/src/views/user/ProfileView.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/tests/e2e/smoke.spec.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/tests/e2e/smoke.spec.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/code-leap-web/vite.config.js" beforeDir="false" afterPath="$PROJECT_DIR$/code-leap-web/vite.config.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/Dockerfile.web" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/Dockerfile.web" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/docker-compose.yml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/docker-compose.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/judge/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/judge/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/judge/entrypoint.sh" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/judge/entrypoint.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/nginx/nginx.conf" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/nginx/nginx.conf" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/performance-optimization-plan.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/judge-test-lab/README.md" beforeDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;purify19370624&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/purify19370624/CodePeak.git&quot;,
+    &quot;accountId&quot;: &quot;d722bafb-1655-49e7-a00c-960e1b6be117&quot;
+  }
+}</component>
+  <component name="KubernetesApiPersistence">{}</component>
+  <component name="KubernetesApiProvider">{
+  &quot;isMigrated&quot;: true
+}</component>
+  <component name="MavenImportPreferences">
+    <option name="generalSettings">
+      <MavenGeneralSettings>
+        <option name="localRepository" value="C:\Users\my\.m2\repository" />
+        <option name="userSettingsFile" value="C:\Users\my\.m2\settings.xml" />
+      </MavenGeneralSettings>
+    </option>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="Security Analysis" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 4,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3NPsdat0pYCZFCXkGd7AZxwIhBv" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ASKED_MARK_IGNORED_FILES_AS_EXCLUDED&quot;: &quot;true&quot;,
+    &quot;Application.CodeLeapApplication.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RequestMappingsPanelOrder0&quot;: &quot;0&quot;,
+    &quot;RequestMappingsPanelOrder1&quot;: &quot;1&quot;,
+    &quot;RequestMappingsPanelWidth0&quot;: &quot;75&quot;,
+    &quot;RequestMappingsPanelWidth1&quot;: &quot;75&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;Spring Boot.CodeLeapApplication.executor&quot;: &quot;Run&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;service.view.auto.scroll.to.source&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;MavenSettings&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;D:\\IDE\\IntelliJ IDEA 2026.1.4\\plugins\\javascript-plugin\\jsLanguageServicesImpl\\external&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  },
+  &quot;keyToStringList&quot;: {
+    &quot;DatabaseDriversLRU&quot;: [
+      &quot;mysql&quot;
+    ]
+  }
+}</component>
+  <component name="RunDashboard">
+    <option name="configurationTypes">
+      <set>
+        <option value="Application" />
+      </set>
+    </option>
+    <option name="configurationStatuses">
+      <map>
+        <entry key="Application">
+          <value>
+            <map>
+              <entry key="CodeLeapApplication" value="STOPPED" />
+            </map>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="RunManager" selected="Spring Boot.CodeLeapApplication">
+    <configuration name="CodeLeapApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.codeleap.CodeLeapApplication" />
+      <module name="code-leap-server" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.codeleap.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="CodeLeapApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <module name="code-leap-server" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.codeleap.CodeLeapApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Application.CodeLeapApplication" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-37e91769500f-intellij.indexing.shared.core-IU-261.26222.65" />
+        <option value="bundled-js-predefined-d6986cc7102b-31caf2ab9e3c-JavaScript-IU-261.26222.65" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="2daae406-59bb-404d-9ff9-b987945e6823" name="Changes" comment="" />
+      <created>1797160125927</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1797160125927</updated>
+      <workItem from="1797160127099" duration="592000" />
+      <workItem from="1797160741085" duration="63000" />
+      <workItem from="1797160912306" duration="649000" />
+      <workItem from="1797163708365" duration="4315000" />
+      <workItem from="1797220456675" duration="10410000" />
+      <workItem from="1797315895081" duration="10069000" />
+      <workItem from="1797396352504" duration="6572000" />
+      <workItem from="1797404037970" duration="14367000" />
+      <workItem from="1797482551700" duration="6160000" />
+      <workItem from="1797608630393" duration="3299000" />
+      <workItem from="1797655616984" duration="5937000" />
+      <workItem from="1797732145205" duration="5214000" />
+      <workItem from="1797743446470" duration="2573000" />
+      <workItem from="1797748274968" duration="13406000" />
+      <workItem from="1797826278129" duration="4072000" />
+      <workItem from="1797915089904" duration="1554000" />
+      <workItem from="1797942244751" duration="3362000" />
+      <workItem from="1797994650453" duration="6619000" />
+      <workItem from="1798034953098" duration="898000" />
+      <workItem from="1798087344345" duration="2344000" />
+      <workItem from="1798173243765" duration="691000" />
+      <workItem from="1798178485516" duration="157000" />
+      <workItem from="1798205293856" duration="4760000" />
+      <workItem from="1798214383821" duration="3240000" />
+      <workItem from="1798264860360" duration="3825000" />
+      <workItem from="1798360784162" duration="2032000" />
+      <workItem from="1798523324633" duration="4227000" />
+      <workItem from="1798538983267" duration="4413000" />
+      <workItem from="1798604516597" duration="4937000" />
+      <workItem from="1798617494695" duration="1772000" />
+    </task>
+    <task id="LOCAL-00001" summary="用户登录注册模块与题目查看上传模块编写">
+      <option name="closed" value="true" />
+      <created>1797235423636</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1797235423636</updated>
+    </task>
+    <task id="LOCAL-00002" summary="判题模块以及优化">
+      <option name="closed" value="true" />
+      <created>1797345197041</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1797345197041</updated>
+    </task>
+    <task id="LOCAL-00003" summary="MyBatis-Flex改造">
+      <option name="closed" value="true" />
+      <created>1797346574612</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1797346574612</updated>
+    </task>
+    <task id="LOCAL-00004" summary="答案模块以及示例代码模块优化">
+      <option name="closed" value="true" />
+      <created>1797407002058</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1797407002058</updated>
+    </task>
+    <task id="LOCAL-00005" summary="Redis优化，QPS优化">
+      <option name="closed" value="true" />
+      <created>1797608810358</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1797608810358</updated>
+    </task>
+    <task id="LOCAL-00006" summary="题解优化页面优化">
+      <option name="closed" value="true" />
+      <created>1797692134799</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1797692134799</updated>
+    </task>
+    <task id="LOCAL-00007" summary="修改密码逻辑优化、判题逻辑优化、前端优化以及上传题目QPS这一块优化">
+      <option name="closed" value="true" />
+      <created>1798089540100</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1798089540100</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="用户登录注册模块与题目查看上传模块编写" />
+    <MESSAGE value="判题模块以及优化" />
+    <MESSAGE value="MyBatis-Flex改造" />
+    <MESSAGE value="答案模块以及示例代码模块优化" />
+    <MESSAGE value="Redis优化，QPS优化" />
+    <MESSAGE value="题解优化页面优化" />
+    <MESSAGE value="修改密码逻辑优化、判题逻辑优化、前端优化以及上传题目QPS这一块优化" />
+    <option name="LAST_COMMIT_MESSAGE" value="修改密码逻辑优化、判题逻辑优化、前端优化以及上传题目QPS这一块优化" />
+  </component>
+</project>

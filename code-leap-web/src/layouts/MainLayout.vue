@@ -16,6 +16,7 @@
             <svg v-if="item.key === 'admin-overview'" viewBox="0 0 20 20" fill="none"><path d="m3 10 7-6 7 6M5 9v8h10V9" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
             <svg v-else-if="item.key === 'admin-problems'" viewBox="0 0 20 20" fill="none"><path d="m10 2 7 4-7 4-7-4 7-4Zm-7 8 7 4 7-4M3 14l7 4 7-4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
             <svg v-else-if="item.key === 'admin-tags'" viewBox="0 0 20 20" fill="none"><path d="M3 5h14v10H3zM6 8h8M6 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <svg v-else-if="item.key === 'admin-monitor'" viewBox="0 0 20 20" fill="none"><path d="M2.5 10h3l1.7-4.2 3.1 8.4 2-4.2h5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <svg v-else viewBox="0 0 20 20" fill="none"><circle cx="8" cy="7" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M3 17c.4-3 2.1-5 5-5s4.6 2 5 5m2-9h3M16.5 5.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           </span>
           <span>{{ item.label }}</span>
@@ -183,6 +184,7 @@ const adminNav = [
   { key: 'admin-problems', label: '题目管理', to: '/admin/problems' },
   { key: 'admin-tags', label: '知识点管理', to: '/admin/tags' },
   { key: 'admin-users', label: '用户管理', to: '/admin/users' },
+  { key: 'admin-monitor', label: '运行监控', to: '/admin/monitor' },
 ]
 
 const adminPageMeta = computed(() => ({
@@ -190,6 +192,7 @@ const adminPageMeta = computed(() => ({
   'admin-problems': ['题目管理', '管理题目、设置题目属性与发布状态'],
   'admin-tags': ['知识点管理', '维护题目分类与知识点标签'],
   'admin-users': ['用户管理', '管理账号状态与用户信息'],
+  'admin-monitor': ['运行监控', '查看服务健康、资源使用与判题负载'],
 }[route.name] || ['后台管理', '管理 CodeLeap 平台内容']))
 
 const displayName = computed(() => store.user?.nickname || store.user?.username || '我')
@@ -206,6 +209,7 @@ function isActive(key) {
   if (key === 'admin-problems') return route.name === 'admin-problems'
   if (key === 'admin-tags') return route.name === 'admin-tags'
   if (key === 'admin-users') return route.name === 'admin-users'
+  if (key === 'admin-monitor') return route.name === 'admin-monitor'
   if (key === 'problems') return route.path === '/' || route.path.startsWith('/problems/')
   if (key === 'coach') return route.path.startsWith('/diagnosis')
   if (key === 'analytics') return route.path.startsWith('/analytics')

@@ -12,6 +12,8 @@ public class JudgeResultHandler {
 
     private static final Logger log = LoggerFactory.getLogger(JudgeResultHandler.class);
     private static final int MAX_MESSAGE = 4096;
+    static final int MAX_CASE_TEXT_LENGTH = 8192;
+    private static final String OUTPUT_TRUNCATED = "\n...(已截断)";
 
     public boolean isSandboxError(String goStatus) {
         return goStatus == null || "Internal Error".equals(goStatus) || "File Error".equals(goStatus)
@@ -30,6 +32,11 @@ public class JudgeResultHandler {
     }
 
     public CaseResult judgeCase(GoJudgeClient.Result result, String expected, int caseNo,
+                                int timeLimitMs, int memoryLimitMb) {
+        return judgeCase(result, null, expected, caseNo, timeLimitMs, memoryLimitMb);
+    }
+
+    public CaseResult judgeCase(GoJudgeClient.Result result, String input, String expected, int caseNo,
                                 int timeLimitMs, int memoryLimitMb) {
         long cpuTime = result.time() == null ? 0 : result.time();
         long runTime = result.runTime() == null ? 0 : result.runTime();
@@ -64,7 +71,9 @@ public class JudgeResultHandler {
                 }
                 boolean ok = normalize(stdout).equals(normalize(expected));
                 yield new CaseResult(ok ? JudgeStatus.AC : JudgeStatus.WA, timeMs, memoryKb,
-                    ok ? null : "第 " + caseNo + " 个测试点答案错误");
+                    ok ? null : "第 " + caseNo + " 个测试点答案错误",
+                    ok ? null : truncateCaseText(input), ok ? null : truncateCaseText(stdout),
+                    ok ? null : truncateCaseText(expected));
             }
             case "Time Limit Exceeded" ->
                 new CaseResult(JudgeStatus.TLE, timeMs, memoryKb, "第 " + caseNo + " 个测试点运行超时");
@@ -143,6 +152,23 @@ public class JudgeResultHandler {
         return value.substring(0, limit) + "\n...(已截断)";
     }
 
-    public record CaseResult(JudgeStatus status, int timeMs, int memoryKb, String message) {
+    /** 仅用于结果页展示；保留空白字符，方便定位输出格式差异。 */
+    static String truncateCaseText(String value) {
+        if (value == null || value.length() <= MAX_CASE_TEXT_LENGTH) {
+            return value;
+        }
+        int end = MAX_CASE_TEXT_LENGTH;
+        if (Character.isHighSurrogate(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(0, end) + OUTPUT_TRUNCATED;
+    }
+
+    public record CaseResult(JudgeStatus status, int timeMs, int memoryKb, String message,
+                             String input, String actualOutput, String expectedOutput) {
+
+        public CaseResult(JudgeStatus status, int timeMs, int memoryKb, String message) {
+            this(status, timeMs, memoryKb, message, null, null, null);
+        }
     }
 }

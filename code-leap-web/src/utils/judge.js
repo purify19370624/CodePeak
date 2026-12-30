@@ -1,4 +1,4 @@
-export const JUDGE_STATUSES = {
+const JUDGE_STATUSES = {
   PENDING: { label: '排队中', type: 'info' },
   JUDGING: { label: '判题中', type: 'warning' },
   AC: { label: '答案正确', type: 'success' },
@@ -14,6 +14,12 @@ export const JUDGE_STATUSES = {
 export const judgeStatusOf = (status) => JUDGE_STATUSES[status] ?? { label: status, type: 'info' }
 
 export const isJudgeRunning = (status) => status === 'PENDING' || status === 'JUDGING'
+
+export const submissionDetailRoute = (problemId, submissionId) => ({
+  name: 'problem-detail',
+  params: { id: problemId },
+  query: { tab: 'history', submissionId: String(submissionId) },
+})
 
 export const formatJudgeTime = (value) => {
   if (!value) return '-'

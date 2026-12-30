@@ -4,12 +4,6 @@ export const DIFFICULTIES = [
   { value: 3, label: '困难', type: 'danger' },
 ]
 
-export const PROBLEM_TYPES = [
-  { value: 'PROGRAMMING', label: '编程题' },
-  { value: 'CHOICE', label: '选择题' },
-  { value: 'FILL', label: '填空题' },
-]
-
 export const COMPLEXITIES = [
   'O(1)',
   'O(log n)',
@@ -94,5 +88,3 @@ export const languageLabel = (value) =>
 
 export const difficultyOf = (value) =>
   DIFFICULTIES.find((item) => item.value === value) ?? { label: '未知', type: 'info' }
-
-export const typeLabel = (value) => PROBLEM_TYPES.find((item) => item.value === value)?.label ?? value

@@ -40,9 +40,9 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      connection-timeout: 3000
+      maximum-pool-size: 50
+      minimum-idle: 20
+      connection-timeout: 5000
       validation-timeout: 1000
       leak-detection-threshold: 60000
   data:
@@ -79,7 +79,7 @@ auth:
     window-seconds: ${LOGIN_FAILURE_WINDOW_SECONDS:900}
     rate-limit-redis-enabled: ${LOGIN_RATE_LIMIT_REDIS_ENABLED:true}
   refresh:
-    expire: ${AUTH_REFRESH_EXPIRE:30d}
+    expire: ${AUTH_REFRESH_EXPIRE:24h}
     cookie-secure: ${AUTH_COOKIE_SECURE:false}
   email:
     code-ttl: ${EMAIL_CODE_TTL:10m}
@@ -122,6 +122,33 @@ judge:
   events:
     redis-enabled: ${JUDGE_EVENTS_REDIS_ENABLED:true}
 
+ai:
+  diagnosis:
+    worker-enabled: ${AI_DIAGNOSIS_WORKER_ENABLED:true}
+    max-attempts: ${AI_DIAGNOSIS_MAX_ATTEMPTS:3}
+    lease-seconds: ${AI_DIAGNOSIS_LEASE_SECONDS:180}
+    retry-base-seconds: ${AI_DIAGNOSIS_RETRY_BASE_SECONDS:30}
+    retry-max-seconds: ${AI_DIAGNOSIS_RETRY_MAX_SECONDS:900}
+    poll-interval-ms: ${AI_DIAGNOSIS_POLL_INTERVAL_MS:1000}
+    prompt-version: diagnosis-v3-function-only
+    schema-version: ${AI_DIAGNOSIS_SCHEMA_VERSION:result-v2}
+    rabbit-enabled: ${AI_DIAGNOSIS_RABBIT_ENABLED:true}
+    exchange: ${AI_DIAGNOSIS_RABBIT_EXCHANGE:code-leap.ai-diagnosis}
+    queue: ${AI_DIAGNOSIS_RABBIT_QUEUE:code-leap.ai-diagnosis.work}
+    routing-key: ${AI_DIAGNOSIS_RABBIT_ROUTING_KEY:diagnosis.run}
+    outbox-poll-interval-ms: ${AI_DIAGNOSIS_OUTBOX_POLL_INTERVAL_MS:1000}
+    executor:
+      core-size: ${AI_DIAGNOSIS_EXECUTOR_CORE:2}
+      max-size: ${AI_DIAGNOSIS_EXECUTOR_MAX:8}
+      queue-capacity: ${AI_DIAGNOSIS_EXECUTOR_QUEUE:100}
+    model:
+      base-url: ${AI_MODEL_BASE_URL:https://api.moonshot.cn/v1}
+      api-key: ${Kimi_API:}
+      name: ${AI_MODEL_NAME:kimi-k3}
+      reasoning-effort: ${AI_MODEL_REASONING_EFFORT:low}
+      max-output-tokens: ${AI_MODEL_MAX_OUTPUT_TOKENS:1800}
+      read-timeout-ms: ${AI_MODEL_READ_TIMEOUT_MS:60000}
+
 problem:
   search:
     fulltext-enabled: ${PROBLEM_SEARCH_FULLTEXT_ENABLED:true}
@@ -158,6 +185,16 @@ learning:
   dashboard-cache:
     enabled: ${LEARNING_DASHBOARD_CACHE_ENABLED:true}
     ttl: ${LEARNING_DASHBOARD_CACHE_TTL:45s}
+
+recommendation:
+  refresh:
+    enabled: ${RECOMMENDATION_REFRESH_ENABLED:true}
+    cron: ${RECOMMENDATION_REFRESH_CRON:0 */10 * * * *}
+    zone: ${RECOMMENDATION_REFRESH_ZONE:Asia/Shanghai}
+    batch-size: ${RECOMMENDATION_REFRESH_BATCH_SIZE:100}
+    lease-duration: ${RECOMMENDATION_REFRESH_LEASE_DURATION:15m}
+    redis-enabled: ${RECOMMENDATION_CACHE_REDIS_ENABLED:true}
+    cache-ttl: ${RECOMMENDATION_CACHE_TTL:24h}
 
 activity:
   # hash: 每月 Hash 计次；bitmap: 每月 Bitmap 签到（有提交记为 1）

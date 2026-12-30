@@ -29,7 +29,7 @@
       ref="workspaceRef"
       class="split-workspace"
       :class="{ dragging: splitDragging, 'has-result': Boolean(latestSubmissionId) }"
-      :style="{ '--split-ratio': splitRatio }"
+      :style="{ '--split-left-weight': `${splitRatio}fr`, '--split-right-weight': `${100 - splitRatio}fr` }"
     >
       <section class="problem-pane" aria-label="题目内容">
         <div class="problem-pane-tabs">
@@ -235,7 +235,14 @@
           </div>
         </div>
 
-        <div v-else id="problem-history-panel" class="pane-scroll detail-tab-pane history-tab-pane" role="tabpanel" aria-labelledby="problem-history-tab">
+        <div
+          v-else
+          id="problem-history-panel"
+          class="pane-scroll detail-tab-pane history-tab-pane"
+          :class="{ 'has-selected-submission': Boolean(selectedHistorySubmissionId) }"
+          role="tabpanel"
+          aria-labelledby="problem-history-tab"
+        >
           <div v-if="selectedHistorySubmissionId" class="submission-inline-detail">
             <button class="submission-history-back" type="button" @click="selectedHistorySubmissionId = null">
               <span aria-hidden="true">←</span>
@@ -284,8 +291,8 @@
         role="separator"
         aria-label="调整题目与编辑器的宽度"
         aria-orientation="vertical"
-        :aria-valuemin="34"
-        :aria-valuemax="58"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
         :aria-valuenow="Math.round(splitRatio)"
         tabindex="0"
         @pointerdown="startSplitDrag"
@@ -298,11 +305,11 @@
       <section
         ref="solutionPaneRef"
         class="solution-pane"
-        :class="{ 'result-resizing': resultResizing }"
+        :class="{ 'result-resizing': resultResizing, 'result-expanded': resultExpanded }"
         :style="{ '--result-ratio': `${resultRatio}%` }"
         aria-label="代码与判题"
       >
-        <header class="code-pane-header">
+        <header v-show="!resultExpanded" class="code-pane-header">
           <div>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="m9 7-5 5 5 5M15 7l5 5-5 5M13.5 5 10.5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -313,7 +320,7 @@
         </header>
 
         <template v-if="problem.type === 'PROGRAMMING'">
-          <div class="editor-toolbar">
+          <div v-show="!resultExpanded" class="editor-toolbar">
             <div class="language-picker">
               <span class="toolbar-label">语言</span>
               <el-select v-model="language" class="lang" aria-label="选择编程语言" @change="changeLanguage">
@@ -326,7 +333,7 @@
             </div>
           </div>
 
-          <div class="editor-stage">
+          <div v-show="!resultExpanded" class="editor-stage">
             <CodeEditor
               v-model="code"
               :language="activeLanguage"
@@ -339,7 +346,7 @@
           </div>
         </template>
 
-        <div v-else class="unsupported-editor">
+        <div v-else v-show="!resultExpanded" class="unsupported-editor">
           <div class="unsupported-mark">Aa</div>
           <strong>该题型暂不支持在线作答</strong>
           <p>可以在左侧查看题目、示例和测试点。</p>
@@ -352,7 +359,7 @@
             aria-label="调整编辑器与提交结果的高度"
             aria-orientation="horizontal"
             aria-valuemin="18"
-            aria-valuemax="68"
+            aria-valuemax="100"
             :aria-valuenow="Math.round(resultRatio)"
             :aria-valuetext="`提交结果约占 ${Math.round(resultRatio)}%`"
             tabindex="0"
@@ -427,20 +434,26 @@ const problemHistoryError = ref('')
 const splitRatio = ref(46)
 const splitDragging = ref(false)
 let dragBounds = null
+let splitPreviewRatio = null
+let splitPreviewFrame = 0
 const RESULT_RATIO_DEFAULT = 36
 const RESULT_RATIO_MIN = 18
-const RESULT_RATIO_MAX = 68
+const RESULT_RATIO_MAX = 100
 const RESULT_MIN_HEIGHT = 150
-const EDITOR_MIN_HEIGHT = 140
-const SOLUTION_TOOLBAR_HEIGHT = 50
-const RESULT_SPLITTER_HEIGHT = 8
 const resultRatio = ref(RESULT_RATIO_DEFAULT)
+const resultDesktopLayout = ref(typeof window === 'undefined' || window.innerWidth >= 980)
+const resultExpanded = computed(() => resultDesktopLayout.value && Boolean(latestSubmissionId.value)
+  && resultRatio.value >= RESULT_RATIO_MAX)
 const resultResizing = ref(false)
 let resultDragBounds = null
+let resultPreviewRatio = null
+let resultPreviewExpanded = false
+let resultPreviewFrame = 0
 let draftTimer = null
 let draftStorageKey = ''
 let problemRequest = 0
 let problemHistoryRequest = 0
+let activeProblemId = null
 
 const difficultyTone = computed(() => {
   if (problem.value?.difficulty === 1) return 'easy'
@@ -486,13 +499,13 @@ function formatSubmissionTime(value) {
   return `${date.getMonth() + 1}月${date.getDate()}日`
 }
 
-async function loadProblemHistory() {
-  if (!problem.value) return
+async function loadProblemHistory(problemId = problem.value?.id) {
+  if (problemId == null) return
   const request = ++problemHistoryRequest
   problemHistoryLoading.value = true
   problemHistoryError.value = ''
   try {
-    const page = await getJudgeHistory({ pageNum: 1, pageSize: 20, problemId: problem.value.id })
+    const page = await getJudgeHistory({ pageNum: 1, pageSize: 20, problemId })
     if (request !== problemHistoryRequest) return
     problemSubmissions.value = page?.records || []
     problemHistoryLoaded.value = true
@@ -620,10 +633,11 @@ function toggleTestCase(number) {
 }
 
 function clampSplit(value) {
-  return Math.min(58, Math.max(34, value))
+  return Math.min(100, Math.max(0, value))
 }
 
 function applySplit(value) {
+  cancelSplitPreview()
   splitRatio.value = clampSplit(value)
   try {
     localStorage.setItem('codeleap:workspace-split', String(splitRatio.value))
@@ -637,6 +651,7 @@ function startSplitDrag(event) {
   event.preventDefault()
   splitDragging.value = true
   dragBounds = workspaceRef.value.getBoundingClientRect()
+  splitPreviewRatio = splitRatio.value
   window.addEventListener('pointermove', onSplitPointerMove)
   window.addEventListener('pointerup', stopSplitDrag)
   window.addEventListener('pointercancel', stopSplitDrag)
@@ -646,10 +661,42 @@ function startSplitDrag(event) {
 function onSplitPointerMove(event) {
   if (!splitDragging.value || !dragBounds) return
   const ratio = ((event.clientX - dragBounds.left) / dragBounds.width) * 100
-  applySplit(ratio)
+  previewSplitRatio(ratio)
+}
+
+function previewSplitRatio(value) {
+  splitPreviewRatio = clampSplit(value)
+  if (splitPreviewFrame) return
+  splitPreviewFrame = requestAnimationFrame(() => {
+    splitPreviewFrame = 0
+    if (!splitDragging.value || splitPreviewRatio == null || !workspaceRef.value) return
+    const ratio = Math.round(splitPreviewRatio * 10) / 10
+    workspaceRef.value.style.setProperty('--split-left-weight', `${ratio}fr`)
+    workspaceRef.value.style.setProperty('--split-right-weight', `${100 - ratio}fr`)
+  })
+}
+
+function cancelSplitPreview() {
+  if (splitPreviewFrame) cancelAnimationFrame(splitPreviewFrame)
+  splitPreviewFrame = 0
+  splitPreviewRatio = null
 }
 
 function stopSplitDrag() {
+  if (splitDragging.value) {
+    if (splitPreviewFrame) cancelAnimationFrame(splitPreviewFrame)
+    splitPreviewFrame = 0
+    const ratio = Math.round(clampSplit(splitPreviewRatio ?? splitRatio.value) * 10) / 10
+    splitRatio.value = ratio
+    workspaceRef.value?.style.setProperty('--split-left-weight', `${ratio}fr`)
+    workspaceRef.value?.style.setProperty('--split-right-weight', `${100 - ratio}fr`)
+    splitPreviewRatio = null
+    try {
+      localStorage.setItem('codeleap:workspace-split', String(ratio))
+    } catch {
+      // 忽略隐私模式下的存储限制。
+    }
+  }
   splitDragging.value = false
   dragBounds = null
   document.body.style.removeProperty('user-select')
@@ -683,25 +730,18 @@ function resultRatioLimits(paneHeight) {
     RESULT_RATIO_MIN,
     (RESULT_MIN_HEIGHT / paneHeight) * 100,
   )
-  const max = Math.min(
-    RESULT_RATIO_MAX,
-    ((paneHeight - SOLUTION_TOOLBAR_HEIGHT - RESULT_SPLITTER_HEIGHT - EDITOR_MIN_HEIGHT) / paneHeight) * 100,
-  )
-  if (max < min) {
-    const fixed = Math.min(RESULT_RATIO_MAX, Math.max(RESULT_RATIO_MIN, 34))
-    return { min: fixed, max: fixed }
-  }
-  return { min, max }
+  return { min: Math.min(RESULT_RATIO_MAX, min), max: RESULT_RATIO_MAX }
 }
 
 function clampResultRatio(value, paneHeight = solutionPaneRef.value?.getBoundingClientRect().height) {
+  if (value >= RESULT_RATIO_MAX) return RESULT_RATIO_MAX
   const limits = resultRatioLimits(paneHeight)
   return Math.min(limits.max, Math.max(limits.min, value))
 }
 
-function applyResultRatio(value, persist = true) {
+function applyResultRatio(value) {
+  cancelResultPreview()
   resultRatio.value = Math.round(clampResultRatio(value) * 10) / 10
-  if (!persist) return
   try {
     localStorage.setItem('codeleap:result-pane-ratio', String(resultRatio.value))
   } catch {
@@ -714,6 +754,8 @@ function startResultResize(event) {
   event.preventDefault()
   resultResizing.value = true
   resultDragBounds = solutionPaneRef.value.getBoundingClientRect()
+  resultPreviewRatio = resultRatio.value
+  resultPreviewExpanded = resultRatio.value >= RESULT_RATIO_MAX
   window.addEventListener('pointermove', onResultPointerMove)
   window.addEventListener('pointerup', stopResultResize)
   window.addEventListener('pointercancel', stopResultResize)
@@ -724,13 +766,40 @@ function startResultResize(event) {
 function onResultPointerMove(event) {
   if (!resultResizing.value || !resultDragBounds) return
   const ratio = ((resultDragBounds.bottom - event.clientY) / resultDragBounds.height) * 100
-  applyResultRatio(ratio, false)
+  previewResultRatio(ratio)
+}
+
+function previewResultRatio(value) {
+  resultPreviewRatio = value
+  if (resultPreviewFrame) return
+  resultPreviewFrame = requestAnimationFrame(() => {
+    resultPreviewFrame = 0
+    if (!resultResizing.value || resultPreviewRatio == null || !solutionPaneRef.value) return
+    const ratio = Math.round(clampResultRatio(resultPreviewRatio, resultDragBounds?.height) * 10) / 10
+    const expanded = ratio >= RESULT_RATIO_MAX
+    solutionPaneRef.value.style.setProperty('--result-ratio', `${ratio}%`)
+    if (expanded !== resultPreviewExpanded) {
+      resultPreviewExpanded = expanded
+      resultRatio.value = ratio
+    }
+  })
+}
+
+function cancelResultPreview() {
+  if (resultPreviewFrame) cancelAnimationFrame(resultPreviewFrame)
+  resultPreviewFrame = 0
+  resultPreviewRatio = null
 }
 
 function stopResultResize() {
   if (resultResizing.value) {
-    const restored = clampResultRatio(resultRatio.value, resultDragBounds?.height)
+    if (resultPreviewFrame) cancelAnimationFrame(resultPreviewFrame)
+    resultPreviewFrame = 0
+    const restored = clampResultRatio(resultPreviewRatio ?? resultRatio.value, resultDragBounds?.height)
     resultRatio.value = Math.round(restored * 10) / 10
+    solutionPaneRef.value?.style.setProperty('--result-ratio', `${resultRatio.value}%`)
+    resultPreviewRatio = null
+    resultPreviewExpanded = resultRatio.value >= RESULT_RATIO_MAX
     try {
       localStorage.setItem('codeleap:result-pane-ratio', String(resultRatio.value))
     } catch {
@@ -749,13 +818,17 @@ function stopResultResize() {
 function onResultResizeKeydown(event) {
   if (event.key === 'ArrowUp') {
     event.preventDefault()
-    applyResultRatio(resultRatio.value + 2)
+    const maximum = resultRatioLimits().max
+    applyResultRatio(resultRatio.value >= maximum - 2 ? RESULT_RATIO_MAX : resultRatio.value + 2)
   } else if (event.key === 'ArrowDown') {
     event.preventDefault()
-    applyResultRatio(resultRatio.value - 2)
+    applyResultRatio(resultExpanded.value ? resultRatioLimits().max : resultRatio.value - 2)
   } else if (event.key === 'Home') {
     event.preventDefault()
     resetResultSize()
+  } else if (event.key === 'End') {
+    event.preventDefault()
+    applyResultRatio(RESULT_RATIO_MAX)
   }
 }
 
@@ -764,6 +837,7 @@ function resetResultSize() {
 }
 
 function keepResultRatioWithinBounds() {
+  resultDesktopLayout.value = window.innerWidth >= 980
   resultRatio.value = Math.round(clampResultRatio(resultRatio.value) * 10) / 10
 }
 
@@ -822,15 +896,35 @@ async function loadProblem(id) {
   void casesRequest
 }
 
-watch(() => route.params.id, (id) => {
+function routeQueryValue(value) {
+  const normalized = Array.isArray(value) ? value[0] : value
+  return normalized == null || normalized === '' ? null : String(normalized)
+}
+
+function resetProblemHistory() {
   problemHistoryRequest += 1
-  activeDetailTab.value = 'description'
-  selectedHistorySubmissionId.value = null
   problemSubmissions.value = []
   problemHistoryLoading.value = false
   problemHistoryLoaded.value = false
   problemHistoryError.value = ''
-  void loadProblem(id)
+}
+
+watch(() => [route.params.id, route.query.tab, route.query.submissionId], ([id]) => {
+  const problemChanged = activeProblemId == null || String(activeProblemId) !== String(id)
+  if (problemChanged) {
+    activeProblemId = id
+    resetProblemHistory()
+    void loadProblem(id)
+  }
+
+  const submissionId = routeQueryValue(route.query.submissionId)
+  const wantsHistory = route.query.tab === 'history' || submissionId != null
+  activeDetailTab.value = wantsHistory ? 'history' : 'description'
+  selectedHistorySubmissionId.value = wantsHistory ? submissionId : null
+  if (wantsHistory) {
+    resetProblemHistory()
+    void loadProblemHistory(id)
+  }
 }, { immediate: true })
 
 watch(latestSubmissionId, async (submissionId) => {
@@ -842,7 +936,7 @@ watch(latestSubmissionId, async (submissionId) => {
 onMounted(() => {
   try {
     const savedSplit = Number(localStorage.getItem('codeleap:workspace-split'))
-    if (Number.isFinite(savedSplit) && savedSplit > 0) splitRatio.value = clampSplit(savedSplit)
+    if (Number.isFinite(savedSplit) && savedSplit >= 0) splitRatio.value = clampSplit(savedSplit)
   } catch {
     splitRatio.value = 46
   }
@@ -858,6 +952,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  cancelSplitPreview()
+  cancelResultPreview()
   clearTimeout(draftTimer)
   stopSplitDrag()
   stopResultResize()
@@ -1006,9 +1102,9 @@ onUnmounted(() => {
   min-height: 0;
   flex: 1;
   grid-template-columns:
-    minmax(320px, calc(var(--split-ratio) * 1% - 4px))
+    minmax(0, var(--split-left-weight, 46fr))
     8px
-    minmax(380px, 1fr);
+    minmax(0, var(--split-right-weight, 54fr));
   background: var(--cl-border);
 }
 
@@ -1037,6 +1133,10 @@ onUnmounted(() => {
   overscroll-behavior: contain;
   scrollbar-color: #cbd1d9 transparent;
   scrollbar-width: thin;
+}
+
+.history-tab-pane.has-selected-submission {
+  padding-top: 0;
 }
 
 .detail-tab-pane {
@@ -1543,11 +1643,13 @@ onUnmounted(() => {
 .code-pane-header {
   display: flex;
   height: 44px;
+  min-height: 0;
   padding: 0 14px;
-  flex: 0 0 44px;
+  flex: 0 1 44px;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+  overflow: hidden;
   border-bottom: 1px solid #e5e8ec;
   background: #fff;
 }
@@ -1614,11 +1716,13 @@ onUnmounted(() => {
 
 .editor-toolbar {
   display: flex;
-  flex: 0 0 50px;
+  min-height: 0;
+  flex: 0 1 50px;
   padding: 0 14px 0 16px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  overflow: hidden;
   border-bottom: 1px solid var(--cl-border);
   background: #f7f8fa;
 }
@@ -1678,7 +1782,7 @@ onUnmounted(() => {
 
 .editor-stage {
   display: flex;
-  min-height: 140px;
+  min-height: 0;
   flex: 1 1 0;
   flex-direction: column;
   overflow: hidden;
@@ -1721,6 +1825,15 @@ onUnmounted(() => {
   overscroll-behavior: contain;
   scrollbar-color: #cbd1d9 transparent;
   scrollbar-width: thin;
+}
+
+.solution-pane.result-expanded .result-dock {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.solution-pane.result-expanded .result-splitter {
+  border-top: 0;
 }
 
 .result-splitter {
@@ -1848,12 +1961,6 @@ onUnmounted(() => {
   height: 100%;
   border: 0;
   border-radius: 0;
-}
-
-@media (max-width: 1120px) {
-  .split-workspace {
-    grid-template-columns: minmax(300px, calc(var(--split-ratio) * 1% - 4px)) 8px minmax(350px, 1fr);
-  }
 }
 
 @media (max-width: 979px) {

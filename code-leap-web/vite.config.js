@@ -9,6 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     include: ['src/**/*.spec.js'],
+    server: { deps: { inline: ['element-plus'] } },
   },
   plugins: [
     vue(),

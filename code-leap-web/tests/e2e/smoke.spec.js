@@ -33,32 +33,367 @@ async function mockLoggedInUser(page) {
   }))
 }
 
-test('shows submission history without exposing source code', async ({ page }) => {
+test('redirects an old submission link into the problem history pane', async ({ page }) => {
   await mockLoggedInUser(page)
+  await page.addInitScript(() => localStorage.setItem('codeleap:workspace-split', '46'))
+  let diagnosisReads = 0
+  await page.route('**/api/problem/1', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      id: 1,
+      title: 'A + B',
+      difficulty: 1,
+      type: 'PROGRAMMING',
+      description: '输出两数之和',
+      inputDesc: '两个整数',
+      outputDesc: '一个整数',
+      sampleInput: '1 2',
+      sampleOutput: '3',
+      timeLimitMs: 1000,
+      memoryLimitMb: 256,
+      tags: [],
+      templates: [{ language: 'cpp', code: 'class Solution {};' }],
+      hints: [],
+    }),
+  }))
+  await page.route('**/api/problem/1/test-cases', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([{ id: 1, input: '1 2', output: '3' }]),
+  }))
   await page.route('**/api/judge/history**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: ok({
       records: [{
-        id: 18,
+        id: 65,
         problemId: 1,
         problemTitle: 'A + B',
         language: 'cpp',
-        status: 'AC',
+        status: 'WA',
         timeUsedMs: 3,
         memoryUsedKb: 512,
-        createTime: '2026-12-15T10:00:00',
+        createTime: '2026-12-26T00:23:36',
       }],
       total: 1,
       current: 1,
       size: 20,
     }),
   }))
+  await page.route('**/api/judge/65', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      id: 65,
+      problemId: 1,
+      language: 'cpp',
+      status: 'WA',
+      timeUsedMs: 3,
+      memoryUsedKb: 512,
+      createTime: '2026-12-26T00:23:36',
+      code: 'class Solution {};',
+      cases: [{ caseNo: 1, status: 'WA', timeUsedMs: 3, memoryUsedKb: 512 }],
+    }),
+  }))
+  await page.route('**/api/diagnoses/65', (route) => {
+    diagnosisReads++
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: ok({
+        submissionId: 65,
+        status: 'COMPLETED',
+        retrying: false,
+        attemptCount: 1,
+        maxAttempts: 3,
+        outdated: false,
+        canRetry: false,
+        message: null,
+        result: {
+          primaryCategory: 'LOGIC_ERROR',
+          summary: '上次保存的 AI 诊断结论',
+          analysis: '返回值没有按题意计算。',
+          evidenceSufficiency: 'SUFFICIENT',
+          evidence: [{ lineStart: 1, lineEnd: 1, explanation: '实现逻辑不完整' }],
+          suggestions: ['补全计算逻辑'],
+          likelyCause: null,
+        },
+      }),
+    })
+  })
+
+  await page.goto('/submissions/65')
+
+  await expect(page).toHaveURL(/\/problems\/1\?tab=history&submissionId=65$/)
+  await expect(page.locator('#problem-history-tab')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '本次提交结果 #65' })).toBeVisible()
+  await expect(page.locator('.submission-inline-detail')).toContainText('答案错误')
+  await expect(page.getByText('上次保存的 AI 诊断结论')).toBeVisible()
+  expect(diagnosisReads).toBe(1)
+  const historyPanel = page.locator('#problem-history-panel')
+  const resultHeader = page.locator('.submission-inline-detail .result-head')
+  await historyPanel.evaluate((element) => { element.scrollTop = 360 })
+  await expect.poll(async () => {
+    const panelBox = await historyPanel.boundingBox()
+    const headerBox = await resultHeader.boundingBox()
+    return Math.round(headerBox.y - panelBox.y)
+  }).toBe(0)
+  await page.reload()
+  await expect(page.getByText('上次保存的 AI 诊断结论')).toBeVisible()
+  expect(diagnosisReads).toBeGreaterThanOrEqual(2)
+  await page.getByRole('button', { name: '返回提交记录' }).click()
+  await expect(page.locator('.submission-history-row').filter({ hasText: '提交 #65' })).toBeVisible()
+})
+
+test('loads older profile submissions only when scrolled to the bottom', async ({ page }) => {
+  await mockLoggedInUser(page)
+  const historyPages = []
+  await page.route('**/api/problem/favorite-folders', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  await page.route('**/api/activity/problem-progress', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      solvedProblems: 0,
+      totalProblems: 0,
+      passRate: 0,
+      totalSubmissions: 23,
+      solvedEasy: 0,
+      totalEasy: 0,
+      solvedMedium: 0,
+      totalMedium: 0,
+      solvedHard: 0,
+      totalHard: 0,
+      languages: [],
+      skills: [],
+      skillRadar: {},
+    }),
+  }))
+  await page.route('**/api/answer/stats', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({ totalViews: 0, yesterdayViews: 0, totalLikes: 0, yesterdayLikes: 0 }),
+  }))
+  await page.route('**/api/activity/heatmap**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      year: 2026,
+      availableYears: [2026],
+      totalSubmissions: 23,
+      activeDays: 1,
+      currentStreak: 0,
+      longestStreak: 0,
+      maxDailyCount: 1,
+      days: [{ date: '2026-01-01', count: 1 }],
+    }),
+  }))
+  await page.route('**/api/judge/history**', (route) => {
+    const pageNum = Number(new URL(route.request().url()).searchParams.get('pageNum') || 1)
+    historyPages.push(pageNum)
+    const start = (pageNum - 1) * 10
+    const records = Array.from({ length: Math.min(10, 23 - start) }, (_, index) => ({
+      id: 100 - start - index,
+      problemId: 1,
+      problemTitle: `第 ${start + index + 1} 条提交`,
+      language: 'cpp',
+      status: index % 2 ? 'WA' : 'AC',
+      timeUsedMs: 3,
+      memoryUsedKb: 512,
+      createTime: '2026-12-26T00:23:36',
+    }))
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: ok({ records, total: 23, current: pageNum, size: 10 }),
+    })
+  })
 
   await page.goto('/submissions')
-  await expect(page.getByRole('heading', { name: '我的提交' })).toBeVisible()
-  await expect(page.getByText('A + B')).toBeVisible()
-  await expect(page.getByText('答案正确')).toBeVisible()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page.locator('.history-row')).toHaveCount(10)
+  await page.getByRole('tab', { name: '全部提交' }).click()
+  await expect(page.locator('.history-infinite-footer')).toContainText('已显示 10 / 23 条')
+  expect(historyPages).not.toContain(2)
+
+  const secondPage = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/judge/history' && url.searchParams.get('pageNum') === '2'
+  })
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await secondPage
+  await expect(page.locator('.history-row')).toHaveCount(20)
+  expect(historyPages).not.toContain(3)
+
+  const thirdPage = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/judge/history' && url.searchParams.get('pageNum') === '3'
+  })
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await thirdPage
+  await expect(page.locator('.history-row')).toHaveCount(23)
+  await expect(page.locator('.history-infinite-footer')).toContainText('已加载全部 23 条提交')
+  await expect(page.locator('.history-pager')).toHaveCount(0)
+})
+
+test('renders learning analytics and a prioritized AI analysis', async ({ page }) => {
+  await mockLoggedInUser(page)
+  let savedAdvice = null
+  await page.route('**/api/problem/favorite-folders', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([]),
+  }))
+  const trend = Array.from({ length: 14 }, (_, index) => ({
+    date: '2026-12-' + String(index + 10).padStart(2, '0'),
+    submissions: index % 3,
+    accepted: index % 2,
+  }))
+  await page.route('**/api/analytics/overview**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok({
+      summary: {
+        practicedProblems: 5,
+        passedProblems: 3,
+        totalSubmissions: 9,
+        acceptedSubmissions: 3,
+        problemPassRate: 60,
+        submissionPassRate: 33.3,
+        firstSubmissionPassRate: 40,
+        submissionsLast7Days: 6,
+        activeDaysLast7Days: 3,
+      },
+      knowledgePoints: [
+        {
+          tagId: 3,
+          tagName: '链表',
+          description: '指针操作与链表结构',
+          practicedProblems: 3,
+          passedProblems: 1,
+          firstSubmissionPassed: 1,
+          passRate: 33.3,
+          firstSubmissionPassRate: 33.3,
+          masteryScore: 33.3,
+          masteryLevel: 'WEAK',
+          masteryLabel: '薄弱',
+          insufficientSample: false,
+        },
+        {
+          tagId: 1,
+          tagName: '数组',
+          description: '线性表基础',
+          practicedProblems: 4,
+          passedProblems: 3,
+          firstSubmissionPassed: 2,
+          passRate: 75,
+          firstSubmissionPassRate: 50,
+          masteryScore: 67.5,
+          masteryLevel: 'BASIC',
+          masteryLabel: '基本掌握',
+          insufficientSample: false,
+        },
+        {
+          tagId: 2,
+          tagName: '动态规划',
+          description: '状态与转移',
+          practicedProblems: 1,
+          passedProblems: 0,
+          firstSubmissionPassed: 0,
+          passRate: 0,
+          firstSubmissionPassRate: 0,
+          masteryScore: 0,
+          masteryLevel: 'INSUFFICIENT',
+          masteryLabel: '样本不足',
+          insufficientSample: true,
+        },
+      ],
+      errorDistribution: [
+        { status: 'WA', count: 4 },
+        { status: 'CE', count: 1 },
+        { status: 'TLE', count: 1 },
+      ],
+      practiceTrend: trend,
+    }),
+  }))
+  await page.route('**/api/analytics/recommendations', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok([{
+      problemId: 88,
+      problemNo: 88,
+      title: '链表反转',
+      difficulty: 2,
+      difficultyLabel: '中等',
+      matchedKnowledgePoints: ['链表'],
+      recommendationScore: 6,
+    }]),
+  }))
+  await page.route('**/api/analytics/ai-advice', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(savedAdvice = {
+      id: 77,
+      summary: '当前最需要优先改善链表知识点的指针边界处理。',
+      priorities: [
+        {
+          title: '先处理链表反转中的指针边界错误',
+          evidence: '链表题通过率 33.3%，首次提交也只通过 1 题。',
+          action: '复盘最近一道链表错题，标出空节点和断链位置后重写。',
+        },
+        {
+          title: '再做一道数组题确认边界处理',
+          evidence: '数组题练了 4 题，首次提交通过 2 题。',
+          action: '完成后检查空数组、单元素和数组尾部的下标。',
+        },
+      ],
+      focusPoints: [{
+        knowledgePoint: '链表',
+        analysis: '题目通过率与首次通过率都偏低。',
+        suggestion: '先复习虚拟头节点和断链顺序，再完成两道巩固题。',
+      }],
+      actionPlan: ['今天复习链表基础操作', '完成推荐题并记录边界错误'],
+      modelName: 'kimi-k3',
+      generatedAt: '2026-12-26T14:31:00',
+    }),
+  }))
+  await page.route('**/api/analytics/ai-advice/history', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(savedAdvice ? [savedAdvice] : []),
+  }))
+
+  await page.goto('/?view=analytics')
+  await expect(page).toHaveURL(/\/\?view=analytics$/)
+  await expect(page.locator('.problem-page .side-rail')).toBeVisible()
+  await expect(page.locator('.rail-nav a.active')).toContainText('学情分析')
+  await expect(page.locator('.catalog-main .embedded-analytics')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '学情分析' })).toBeVisible()
+  await expect(page.getByText('发现 1 个薄弱知识点')).toBeVisible()
+  await expect(page.getByRole('img', { name: '知识点掌握度雷达图' })).toBeVisible()
+  await expect(page.getByRole('img', { name: '判题错误类型分布环形图' })).toBeVisible()
+  await expect(page.getByRole('img', { name: '近期刷题趋势折线图' })).toBeVisible()
+  await expect(page.getByText('样本不足', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '#88. 链表反转' })).toBeVisible()
+
+  await page.getByRole('button', { name: '生成 AI 学情分析' }).click()
+  await expect(page.locator('.advice-summary')).toContainText('当前最需要优先改善链表知识点的指针边界处理。')
+  await expect(page.locator('.primary-priority')).toContainText('首要任务')
+  await expect(page.locator('.primary-priority')).toContainText('先处理链表反转中的指针边界错误')
+  await expect(page.locator('.secondary-priorities')).toContainText('再做一道数组题确认边界处理')
+  await expect(page.locator('.advice-content')).not.toContainText('当前优势')
+  await expect(page.getByText('先复习虚拟头节点和断链顺序，再完成两道巩固题。')).toBeVisible()
+  await expect(page.locator('.advice-history')).toContainText('历史分析记录')
+  await expect(page.locator('.advice-history-open')).toContainText('当前最需要优先改善链表知识点的指针边界处理。')
+  await page.reload()
+  await expect(page.locator('.advice-history-open')).toHaveCount(1)
+  await page.locator('.advice-history-open').click()
+  await expect(page.locator('.advice-summary')).toContainText('当前最需要优先改善链表知识点的指针边界处理。')
+  await expect(page.locator('.primary-priority')).toContainText('先处理链表反转中的指针边界错误')
 })
 
 test('loads the code editor on a programming problem', async ({ page }) => {
@@ -308,14 +643,23 @@ test('refreshes an expired access token and retries the request', async ({ page 
       body: ok({ id: 1, username: 'e2e', roles: ['USER'] }),
     })
   })
-  await page.route('**/api/judge/history**', (route) => route.fulfill({
+  await page.route('**/api/activity/heatmap**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: ok({ records: [], total: 0, current: 1, size: 20 }),
+    body: ok(null),
   }))
-
-  await page.goto('/submissions')
-  await expect(page.getByRole('heading', { name: '我的提交' })).toBeVisible()
+  await page.route('**/api/activity/problem-progress', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(null),
+  }))
+  await page.route('**/api/answer/stats', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(null),
+  }))
+  await page.goto('/profile')
+  await expect(page.getByRole('heading', { name: 'e2e' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBe('fresh-token')
 })
 
@@ -334,14 +678,23 @@ test('renders immediately from cached user while background validation is pendin
       body: ok({ id: 1, username: 'e2e', roles: ['USER'] }),
     })
   })
-  await page.route('**/api/judge/history**', (route) => route.fulfill({
+  await page.route('**/api/activity/heatmap**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: ok({ records: [], total: 0, current: 1, size: 20 }),
+    body: ok(null),
   }))
-
-  await page.goto('/submissions', { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { name: '我的提交' })).toBeVisible()
+  await page.route('**/api/activity/problem-progress', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(null),
+  }))
+  await page.route('**/api/answer/stats', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: ok(null),
+  }))
+  await page.goto('/profile', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'e2e' })).toBeVisible()
   releaseUserValidation()
 })
 
@@ -384,38 +737,6 @@ test('keeps the viewport position when changing pages', async ({ page }) => {
   await expect(page.locator('.problem-table .el-loading-mask')).toBeHidden()
   expect(Math.abs(await page.evaluate(() => window.scrollY) - problemScrollTop)).toBeLessThanOrEqual(1)
 
-  await page.route('**/api/judge/history**', (route) => {
-    const pageNum = Number(new URL(route.request().url()).searchParams.get('pageNum') || 1)
-    const records = Array.from({ length: 20 }, (_, index) => ({
-      id: (pageNum - 1) * 20 + index + 1,
-      problemId: index + 1,
-      problemTitle: `第 ${pageNum} 页提交 ${index + 1}`,
-      language: 'cpp',
-      status: 'AC',
-      timeUsedMs: 3,
-      memoryUsedKb: 512,
-      createTime: '2026-12-16T10:00:00',
-    }))
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: ok({ records, total: 45, current: pageNum, size: 20 }),
-    })
-  })
-
-  await page.goto('/submissions')
-  const historyPager = page.locator('.pager .el-pager li.number').filter({ hasText: '2' })
-  await historyPager.scrollIntoViewIfNeeded()
-  const historyScrollTop = await page.evaluate(() => window.scrollY)
-  const historyPageLoaded = page.waitForResponse((response) => {
-    const url = new URL(response.url())
-    return url.pathname === '/api/judge/history' && url.searchParams.get('pageNum') === '2'
-  })
-  await historyPager.click()
-  await historyPageLoaded
-  await expect(page.getByRole('link', { name: '第 2 页提交 1', exact: true })).toBeVisible()
-  await expect(page.locator('.history-table .el-loading-mask')).toBeHidden()
-  expect(Math.abs(await page.evaluate(() => window.scrollY) - historyScrollTop)).toBeLessThanOrEqual(1)
 })
 
 test('opens administrators in a separate management workspace', async ({ page }) => {

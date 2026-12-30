@@ -14,15 +14,15 @@
           </router-link>
 
           <nav class="rail-nav" aria-label="学习导航">
-            <router-link class="active" to="/">
+            <router-link :class="{ active: !analyticsView && !recommendationView }" to="/">
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 4.5h12v11H4zM4 8h12M8 4.5v11" stroke="currentColor" stroke-width="1.5" /></svg>
               题目
             </router-link>
-            <router-link to="/analytics">
+            <router-link :class="{ active: analyticsView }" :to="{ path: '/', query: { view: 'analytics' } }">
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 16V9m4 7V5m4 11v-4m4 4V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
               学情分析
             </router-link>
-            <router-link to="/recommendation">
+            <router-link :class="{ active: recommendationView }" :to="{ path: '/', query: { view: 'recommendation' } }">
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 3 1.7 3.5 3.8.5-2.8 2.7.7 3.8L10 11.7l-3.4 1.8.7-3.8L4.5 7l3.8-.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
               推荐练习
             </router-link>
@@ -136,7 +136,10 @@
             </div>
           </header>
 
-          <div class="workspace-columns">
+          <AnalyticsOverview v-if="analyticsView" class="embedded-analytics" />
+          <RecommendationList v-else-if="recommendationView" class="embedded-recommendation" />
+
+          <div v-else class="workspace-columns">
             <section class="problem-center">
               <div class="problem-tools">
                 <div class="search-box">
@@ -297,12 +300,6 @@
                 <div v-else class="daily-placeholder">{{ dailyLoading ? '正在生成今日推荐' : '今日题目准备中' }}</div>
               </section>
 
-              <section class="rail-card">
-                <h2>快捷入口</h2>
-                <router-link to="/profile"><span>个人主页</span><b>提交日历与资料</b></router-link>
-                <router-link to="/diagnosis"><span>错题本</span><b>定位薄弱知识点</b></router-link>
-                <router-link to="/recommendation"><span>推荐练习</span><b>继续下一道题</b></router-link>
-              </section>
             </aside>
           </div>
         </div>
@@ -315,8 +312,8 @@
         <nav class="mobile-panel-nav" aria-label="移动端导航">
           <router-link to="/" @click="mobileMenuOpen = false">题目</router-link>
           <router-link to="/diagnosis" @click="mobileMenuOpen = false">错题本</router-link>
-          <router-link to="/analytics" @click="mobileMenuOpen = false">学情分析</router-link>
-          <router-link to="/recommendation" @click="mobileMenuOpen = false">推荐练习</router-link>
+          <router-link :class="{ active: analyticsView }" :to="{ path: '/', query: { view: 'analytics' } }" @click="mobileMenuOpen = false">学情分析</router-link>
+          <router-link :class="{ active: recommendationView }" :to="{ path: '/', query: { view: 'recommendation' } }" @click="mobileMenuOpen = false">推荐练习</router-link>
           <router-link to="/profile" @click="mobileMenuOpen = false">个人主页</router-link>
           <a v-if="store.isAdmin" :href="adminPortalUrl('/admin')" @click="mobileMenuOpen = false">管理后台</a>
         </nav>
@@ -361,7 +358,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SnowfallEffect from '../../components/SnowfallEffect.vue'
 import ThemeToggle from '../../components/ThemeToggle.vue'
@@ -379,6 +376,9 @@ import {
 import { useUserStore } from '../../stores/user'
 import { adminPortalUrl } from '../../utils/portal'
 import { DIFFICULTIES, difficultyOf } from '../../utils/problem'
+
+const AnalyticsOverview = defineAsyncComponent(() => import('../analytics/AnalyticsOverview.vue'))
+const RecommendationList = defineAsyncComponent(() => import('../recommendation/RecommendationList.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -410,11 +410,14 @@ const creatingFolder = ref(false)
 const deletingFolderId = ref(null)
 const query = reactive({ keyword: '', difficulty: null, tagId: null })
 let requestSequence = 0
+let catalogLoaded = false
 
 const displayName = computed(() => store.user?.nickname || store.user?.username || '用户')
 const userInitial = computed(() => displayName.value.slice(0, 1).toUpperCase())
 const activeFilterCount = computed(() => [query.difficulty !== null, query.tagId !== null && query.tagId !== ''].filter(Boolean).length)
 const selectedTagName = computed(() => tags.value.find((tag) => tag.id === query.tagId)?.name || `知识点 #${query.tagId}`)
+const analyticsView = computed(() => route.query.view === 'analytics')
+const recommendationView = computed(() => route.query.view === 'recommendation')
 const favoriteIds = computed(() => new Set(
   favoriteFolders.value.flatMap((folder) => folder.problems.map((item) => item.id)),
 ))
@@ -724,14 +727,25 @@ async function onUserCommand(command) {
   }
 }
 
-watch(() => route.query.focus, focusSearchFromQuery)
-onMounted(async () => {
+async function loadCatalogData() {
+  if (catalogLoaded) return
+  catalogLoaded = true
   try {
     tags.value = await listTags()
   } catch {
     tags.value = []
   }
-  await Promise.all([load(), loadDailyProblem(), loadActivityCalendar(), loadFavoriteFolders(), focusSearchFromQuery()])
+  await Promise.all([load(), loadDailyProblem(), loadActivityCalendar(), focusSearchFromQuery()])
+}
+
+watch(() => route.query.focus, focusSearchFromQuery)
+watch([analyticsView, recommendationView], ([showAnalytics, showRecommendation]) => {
+  if (!showAnalytics && !showRecommendation) loadCatalogData()
+})
+onMounted(async () => {
+  const favorites = loadFavoriteFolders()
+  if (!analyticsView.value && !recommendationView.value) await Promise.all([favorites, loadCatalogData()])
+  else await favorites
 })
 </script>
 
@@ -1076,6 +1090,12 @@ onMounted(async () => {
   column-gap: 28px;
 }
 
+.catalog-body > .embedded-analytics,
+.catalog-body > .embedded-recommendation {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
 .catalog-actions {
   display: flex;
   height: 32px;
@@ -1315,7 +1335,7 @@ onMounted(async () => {
 }
 
 .right-rail { position: sticky; top: 48px; display: grid; align-self: start; gap: 14px; }
-.daily-card, .rail-card { overflow: hidden; border: 1px solid #e6e9ed; border-radius: 8px; background: #fff; }
+.daily-card { overflow: hidden; border: 1px solid #e6e9ed; border-radius: 8px; background: #fff; }
 .daily-card > header { display: flex; min-height: 43px; padding: 0 14px; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0f3; }
 .daily-card header div { display: flex; align-items: baseline; gap: 8px; }
 .daily-card header strong { color: #333; font-size: 13px; }
@@ -1344,18 +1364,11 @@ onMounted(async () => {
 .daily-alternates em.easy { color: #00af9b; } .daily-alternates em.medium { color: #ffa116; } .daily-alternates em.hard { color: #ef4743; }
 .daily-start { width: 100%; height: 34px; border: 0; border-radius: 6px; color: #fff; background: #262626; cursor: pointer; font-size: 12px; font-weight: 600; }
 .daily-placeholder { padding: 28px 14px; color: #999; font-size: 12px; text-align: center; }
-.rail-card { padding: 13px 10px 9px; }
-.rail-card h2 { margin: 0 5px 8px; color: #333; font-size: 13px; font-weight: 650; }
-.rail-card a { display: grid; min-height: 43px; padding: 5px 6px; align-content: center; border-radius: 5px; }
-.rail-card a:hover { background: #f5f6f8; }
-.rail-card a span { color: #444; font-size: 12px; font-weight: 550; }
-.rail-card a b { color: #999; font-size: 10px; font-weight: 400; }
-
 .mobile-panel { display: flex; min-height: 100%; flex-direction: column; }
 .mobile-panel-brand { padding: 4px 3px 16px; color: #222; font-size: 20px; font-weight: 700; }
 .mobile-panel-nav { display: grid; padding-bottom: 12px; border-bottom: 1px solid #e7e9ec; gap: 3px; }
 .mobile-panel-nav a { display: flex; min-height: 40px; padding: 0 10px; align-items: center; border-radius: 5px; color: #444; font-size: 13px; }
-.mobile-panel-nav a:first-child { color: #222; background: #f0f2f5; font-weight: 650; }
+.mobile-panel-nav a.active { color: #222; background: #f0f2f5; font-weight: 650; }
 .mobile-panel-favorites { display: grid; padding: 14px 0 20px; gap: 2px; }
 .mobile-panel-favorites h3 { display: flex; margin: 0 8px 7px; align-items: center; justify-content: space-between; color: #444; font-size: 13px; }
 .mobile-panel-favorites h3 span { color: #999; font-size: 11px; font-weight: 400; }

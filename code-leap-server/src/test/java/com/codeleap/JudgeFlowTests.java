@@ -131,6 +131,29 @@ class JudgeFlowTests {
     }
 
     @Test
+    void wrongAnswersExposeInputsOutputsAndAFailureSummary() throws Exception {
+        Problem problem = createProblem("错误答案输出对比");
+        createTestCase(problem.getId(), "1 2", "3");
+        createTestCase(problem.getId(), "2 3", "4");
+        ProblemVersionTestSupport.publishCurrent(jdbc, problem.getId());
+        judgeClient.reportOutput("5\n");
+
+        Long id = judgeService.submit(8L, new JudgeSubmitRequest(problem.getId(), "cpp", CPP_SOLUTION));
+
+        JudgeVO vo = waitUntilFinished(8L, id);
+        assertEquals("WA", vo.status());
+        assertEquals(2, vo.cases().size());
+        assertEquals("1 2", vo.cases().get(0).input());
+        assertEquals("5\n", vo.cases().get(0).actualOutput());
+        assertEquals("3", vo.cases().get(0).expectedOutput());
+        assertEquals("2 3", vo.cases().get(1).input());
+        assertEquals("5\n", vo.cases().get(1).actualOutput());
+        assertEquals("4", vo.cases().get(1).expectedOutput());
+        assertEquals("本次已执行的测试点中有 2 个未通过："
+            + "第 1 个测试点答案错误；第 2 个测试点答案错误", vo.errorMessage());
+    }
+
+    @Test
     void completesJudgingWhenDiagnosisMigrationHasNotRunYet() throws Exception {
         jdbc.execute("ALTER TABLE judge_submission DROP COLUMN diagnosis_category");
         jdbc.execute("ALTER TABLE judge_submission DROP COLUMN diagnosis_case_no");
@@ -345,6 +368,7 @@ class JudgeFlowTests {
         final AtomicInteger runBatchCalls = new AtomicInteger();
         private volatile long reportedTimeNanos = 3_000_000L;
         private volatile long reportedMemoryBytes = 3072L;
+        private volatile String reportedOutput;
 
         FlakyJudgeClient() {
             super("");
@@ -355,6 +379,7 @@ class JudgeFlowTests {
             runBatchCalls.set(0);
             reportedTimeNanos = 3_000_000L;
             reportedMemoryBytes = 3072L;
+            reportedOutput = null;
         }
 
         void failCompileTimes(int times) {
@@ -364,6 +389,10 @@ class JudgeFlowTests {
         void reportResourceUse(long timeNanos, long memoryBytes) {
             reportedTimeNanos = timeNanos;
             reportedMemoryBytes = memoryBytes;
+        }
+
+        void reportOutput(String output) {
+            reportedOutput = output;
         }
 
         @Override
@@ -388,8 +417,9 @@ class JudgeFlowTests {
             runBatchCalls.incrementAndGet();
             List<Result> results = new ArrayList<>();
             for (RunSpec item : cases) {
+                String stdout = reportedOutput == null ? item.expectedOutput() + "\n" : reportedOutput;
                 results.add(new Result("Accepted", 0, reportedTimeNanos, reportedMemoryBytes, reportedTimeNanos,
-                    Map.of("stdout", item.expectedOutput() + "\n", "stderr", ""), null));
+                    Map.of("stdout", stdout, "stderr", ""), null));
             }
             return results;
         }

@@ -161,16 +161,17 @@ class LearningFlowTests {
             .andExpect(jsonPath("$.data.total").value(2))
             .andExpect(jsonPath("$.data.pages").value(2))
             .andExpect(jsonPath("$.data.records.length()").value(1))
-            .andExpect(jsonPath("$.data.records[0].submissionStatus").value("CE"));
+            .andExpect(jsonPath("$.data.records[0].submissionStatus").value("CE"))
+            .andExpect(jsonPath("$.data.records[0].diagnosisStatus").value("NONE"));
         mvc.perform(get("/learning/diagnoses").header("Authorization", "Bearer " + learner.token)
                 .param("keyword", "已通过"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(get("/learning/diagnoses").header("Authorization", "Bearer " + learner.token)
-                .param("keyword", "编译"))
+                .param("keyword", "WA"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.total").value(1))
-            .andExpect(jsonPath("$.data.records[0].diagnosis.category").value("COMPILE_ERROR"));
+            .andExpect(jsonPath("$.data.records[0].submissionStatus").value("WA"));
         mvc.perform(get("/learning/diagnoses").header("Authorization", "Bearer " + learner.token)
                 .param("keyword", "学习闭环题一"))
             .andExpect(status().isOk())

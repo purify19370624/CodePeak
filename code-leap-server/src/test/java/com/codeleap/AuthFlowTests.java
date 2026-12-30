@@ -351,12 +351,14 @@ class AuthFlowTests {
                 .content("{\"username\":\"sessionuser\",\"password\":\"session123\"}"))
             .andExpect(status().isOk())
             .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("HttpOnly")))
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=86400")))
             .andReturn();
         String firstCookie = cookieFrom(loginResult.getResponse().getHeader("Set-Cookie"));
 
         var refreshResult = mvc.perform(post("/user/refresh")
                 .cookie(new jakarta.servlet.http.Cookie("codeleap_refresh", firstCookie)))
             .andExpect(status().isOk())
+            .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=86400")))
             .andReturn();
         String rotatedCookie = cookieFrom(refreshResult.getResponse().getHeader("Set-Cookie"));
         String token = om.readTree(refreshResult.getResponse().getContentAsString())
@@ -420,6 +422,32 @@ class AuthFlowTests {
            .andExpect(jsonPath("$.message").value("不能修改管理员账号状态"));
         assertThat(jdbc.queryForObject("SELECT status FROM sys_user WHERE id = ?",
             Integer.class, otherAdminId)).isZero();
+    }
+
+    @Test
+    void runtimeMonitorIsAdminOnlyAndDegradesPerComponent() throws Exception {
+        register("monitoruser", "monitor1234");
+        String userToken = login("monitoruser", "monitor1234");
+        insertAdmin("monitoradmin", "monitor1234");
+        String adminToken = login("monitoradmin", "monitor1234");
+
+        mvc.perform(get("/admin/monitor/overview"))
+           .andExpect(status().isUnauthorized());
+        mvc.perform(get("/admin/monitor/overview").header("Authorization", "Bearer " + userToken))
+           .andExpect(status().isForbidden());
+        mvc.perform(get("/admin/monitor/overview").header("Authorization", "Bearer " + adminToken))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.data.components.length()").value(4))
+           .andExpect(jsonPath("$.data.components[0].key").value("backend"))
+           .andExpect(jsonPath("$.data.components[0].status").value("UP"))
+           .andExpect(jsonPath("$.data.components[1].key").value("database"))
+           .andExpect(jsonPath("$.data.components[1].status").value("UP"))
+           .andExpect(jsonPath("$.data.components[3].key").value("judge"))
+           .andExpect(jsonPath("$.data.components[3].status").value("DOWN"))
+           .andExpect(jsonPath("$.data.databasePool.available").value(true))
+           .andExpect(jsonPath("$.data.runtime.liveThreads").isNumber())
+           .andExpect(jsonPath("$.data.judge.completedByStatus.AC").isNumber())
+           .andExpect(jsonPath("$.data.http.requests").isNumber());
     }
 
     @Test

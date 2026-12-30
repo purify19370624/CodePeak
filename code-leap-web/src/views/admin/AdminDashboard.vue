@@ -45,6 +45,14 @@
         </div>
         <router-link to="/admin/users">进入用户管理 →</router-link>
       </article>
+      <article>
+        <div class="section-index mono">04</div>
+        <div>
+          <h3>运行监控</h3>
+          <p>查看基础服务健康状态、资源使用、数据库连接池与判题队列负载。</p>
+        </div>
+        <router-link to="/admin/monitor">进入运行监控 →</router-link>
+      </article>
     </section>
   </div>
 </template>

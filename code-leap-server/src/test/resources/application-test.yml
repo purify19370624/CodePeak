@@ -47,6 +47,15 @@ judge:
   events:
     redis-enabled: false
 
+ai:
+  diagnosis:
+    worker-enabled: false
+    rabbit-enabled: false
+    model:
+      base-url: http://127.0.0.1:1
+      name: test-model
+      api-key: test-key
+
 auth:
   login:
     rate-limit-redis-enabled: false
@@ -71,6 +80,11 @@ problem:
 learning:
   dashboard-cache:
     enabled: false
+
+recommendation:
+  refresh:
+    enabled: false
+    redis-enabled: false
 
 activity:
   redis-enabled: false

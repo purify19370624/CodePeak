@@ -24,12 +24,6 @@
           <i />
           {{ judgeStatusOf(judge.status).label }}
         </span>
-        <button class="refresh-button" type="button" :disabled="!judge || refreshing" @click="refreshNow">
-          <svg :class="{ spinning: refreshing }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M15.5 7.2A6 6 0 1 0 16 11M15.5 3.8v3.7h-3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          刷新
-        </button>
       </div>
     </header>
 
@@ -97,6 +91,8 @@
         </div>
       </section>
 
+      <JudgeOutputComparison :cases="judge.cases || []" />
+
       <section v-if="running && !judge.cases?.length" class="running-state">
         <span class="running-bars" aria-hidden="true"><i /><i /><i /></span>
         <div>
@@ -109,6 +105,14 @@
         <strong>错误信息</strong>
         <pre>{{ judge.errorMessage }}</pre>
       </div>
+
+      <AiDiagnosisPanel
+        v-if="diagnosisEligible"
+        :submission-id="judge.id || submissionId"
+        :status="judge.status"
+        :code="judge.code || ''"
+        :language="judge.language || ''"
+      />
 
       <details v-if="judge.code" class="code-details">
         <summary>
@@ -130,6 +134,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { getJudge, waitForJudge } from '../api/judge'
 import { formatJudgeTime, isJudgeRunning, judgeStatusOf } from '../utils/judge'
 import { languageLabel } from '../utils/problem'
+import AiDiagnosisPanel from './AiDiagnosisPanel.vue'
+import JudgeOutputComparison from './JudgeOutputComparison.vue'
 
 const props = defineProps({
   submissionId: { type: [Number, String], required: true },
@@ -138,9 +144,9 @@ const emit = defineEmits(['resolved'])
 
 const judge = ref(null)
 const loading = ref(true)
-const refreshing = ref(false)
 const pollError = ref('')
 const running = computed(() => isJudgeRunning(judge.value?.status))
+const diagnosisEligible = computed(() => ['WA', 'TLE', 'MLE', 'OLE', 'RE', 'CE'].includes(judge.value?.status))
 const statusKind = computed(() => {
   if (!judge.value) return 'idle'
   if (running.value) return 'running'
@@ -201,14 +207,10 @@ function isRetryable(error) {
   return !status || status === 408 || status === 429 || status >= 500
 }
 
-async function load(manual) {
+async function load() {
   clearTimer()
   if (!alive) return
   const currentRequest = ++requestNo
-  if (manual) {
-    refreshing.value = true
-    retryDelay = 1000
-  }
   try {
     const value = await getJudge(props.submissionId, { silent: true })
     if (!alive || currentRequest !== requestNo) return
@@ -235,20 +237,16 @@ async function load(manual) {
   } finally {
     if (alive && currentRequest === requestNo) {
       loading.value = false
-      refreshing.value = false
     }
   }
-}
-
-function refreshNow() {
-  load(true)
 }
 
 function onVisibilityChange() {
   if (document.hidden) {
     clearTimer()
   } else if (!judge.value || running.value) {
-    load(true)
+    retryDelay = 1000
+    load()
   }
 }
 
@@ -268,10 +266,9 @@ watch(() => props.submissionId, () => {
   requestNo++
   judge.value = null
   loading.value = true
-  refreshing.value = false
   pollError.value = ''
   retryDelay = 1000
-  load(false)
+  load()
 }, { immediate: true })
 
 onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
@@ -300,8 +297,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--cl-border);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
+  background: var(--cl-surface, #fff);
 }
 
 .result-title,
@@ -413,39 +409,6 @@ onUnmounted(() => {
   border-color: #f0c6c6;
   color: #b63232;
   background: #fff1f1;
-}
-
-.refresh-button {
-  display: inline-flex;
-  height: 28px;
-  padding: 0 8px;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--cl-border-strong);
-  border-radius: 5px;
-  color: #596372;
-  background: #fff;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.refresh-button:hover:not(:disabled) {
-  color: #29313c;
-  background: #f7f8fa;
-}
-
-.refresh-button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.refresh-button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.refresh-button svg.spinning {
-  animation: result-spin 0.8s linear infinite;
 }
 
 .result-alert {
